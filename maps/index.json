@@ -1,0 +1,82 @@
+{
+  "format": "hgrc-map-index",
+  "version": 1,
+  "maps": [
+    {
+      "id": "oval-raceway",
+      "file": "oval-raceway.json",
+      "name": "Oval Raceway",
+      "description": "Fast beginner oval: two long straights and two wide turns.",
+      "type": "circuit",
+      "laps": 3,
+      "length": 9503,
+      "source": "Synthetic (HGRC)",
+      "attribution": "",
+      "license": "Same as the HGRC project",
+      "difficulty": "easy"
+    },
+    {
+      "id": "serpentine",
+      "file": "serpentine.json",
+      "name": "Serpentine",
+      "description": "Flowing five-lobe circuit with alternating fast sweepers and tighter corners.",
+      "type": "circuit",
+      "laps": 2,
+      "length": 15001,
+      "source": "Synthetic (HGRC)",
+      "attribution": "",
+      "license": "Same as the HGRC project",
+      "difficulty": "medium"
+    },
+    {
+      "id": "figure-eight",
+      "file": "figure-eight.json",
+      "name": "Figure Eight",
+      "description": "A crossover circuit: watch for traffic at the crossing.",
+      "type": "circuit",
+      "laps": 2,
+      "length": 12501,
+      "source": "Synthetic (HGRC)",
+      "attribution": "",
+      "license": "Same as the HGRC project",
+      "difficulty": "medium"
+    },
+    {
+      "id": "hilltop-sprint",
+      "file": "hilltop-sprint.json",
+      "name": "Hilltop Sprint",
+      "description": "The classic race route (start to target) from path_finding.world, as a point-to-point sprint.",
+      "type": "sprint",
+      "laps": 1,
+      "length": 4686,
+      "source": "classic/world/saves/path_finding.world",
+      "attribution": "",
+      "license": "Unknown (see docs/provenance.md)",
+      "difficulty": "easy"
+    },
+    {
+      "id": "city-circuit",
+      "file": "city-circuit.json",
+      "name": "City Circuit",
+      "description": "A closed loop through the classic OpenStreetMap city, starting at the classic start marker. All streets two-way.",
+      "type": "circuit",
+      "laps": 2,
+      "length": 8403,
+      "source": "classic/world/saves/big_with_target.world (OpenStreetMap import)",
+      "attribution": "© OpenStreetMap contributors (ODbL). Place, query and date of the original import are unknown.",
+      "license": "ODbL 1.0 (OpenStreetMap-derived)"
+    },
+    {
+      "id": "city-sprint",
+      "file": "city-sprint.json",
+      "name": "City Sprint",
+      "description": "Start to target across the classic OpenStreetMap city (big_with_target.world). One-way flags kept as saved.",
+      "type": "sprint",
+      "laps": 1,
+      "length": 7822,
+      "source": "classic/world/saves/big_with_target.world (OpenStreetMap import)",
+      "attribution": "© OpenStreetMap contributors (ODbL). Place, query and date of the original import are unknown.",
+      "license": "ODbL 1.0 (OpenStreetMap-derived)"
+    }
+  ]
+}

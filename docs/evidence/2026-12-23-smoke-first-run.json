@@ -1,0 +1,247 @@
+{
+  "date": "2026-12-23",
+  "chrome": "Chrome/159.0.8154.59",
+  "node": "v24.22.1",
+  "passed": 10,
+  "failed": 1,
+  "tests": [
+    {
+      "name": "menu loads with bundled maps",
+      "ok": true,
+      "ms": 2501,
+      "details": {
+        "maps": 6
+      }
+    },
+    {
+      "name": "race vs AI in the 2D view: keyboard drives the car",
+      "ok": true,
+      "ms": 10201,
+      "details": {
+        "view": "2d",
+        "progress": 1273,
+        "speed": 147,
+        "cars": 4,
+        "place": 3
+      }
+    },
+    {
+      "name": "pause, results screen",
+      "ok": true,
+      "ms": 3881,
+      "details": {
+        "paused": true,
+        "rows": 4
+      }
+    },
+    {
+      "name": "race in the 3D view (WebGL via SwiftShader)",
+      "ok": true,
+      "ms": 18183,
+      "details": {
+        "view": "3d",
+        "progress": 523,
+        "drawCalls": 173,
+        "triangles": 131998
+      }
+    },
+    {
+      "name": "hand tracking loads under the CSP and runs on the fake camera",
+      "ok": true,
+      "ms": 42026,
+      "details": {
+        "delegate": "GPU",
+        "switched": null,
+        "frames": 42,
+        "fps": 2,
+        "detectMs": 511,
+        "hands": 0,
+        "status": "Show both hands to the camera. (2 fps)",
+        "error": null,
+        "video": "640x360",
+        "cameraClosedAfterFallback": true
+      }
+    },
+    {
+      "name": "mirror AR over the camera image; a solo race pauses when hands are lost",
+      "ok": true,
+      "ms": 10537,
+      "details": {
+        "title": "Hands lost",
+        "paused": true,
+        "ar": true,
+        "video": true,
+        "transparent": true,
+        "speed": 0
+      }
+    },
+    {
+      "name": "time trial records a ghost",
+      "ok": true,
+      "ms": 14677,
+      "details": {
+        "note": "First time set: 0:02.70. Race again to chase your ghost.",
+        "ghosts": 1
+      }
+    },
+    {
+      "name": "split screen with two keyboards",
+      "ok": true,
+      "ms": 13701,
+      "details": {
+        "p1": 408,
+        "p2": 268,
+        "views": 2
+      }
+    },
+    {
+      "name": "online: host and client in two tabs (WebRTC on this machine)",
+      "ok": true,
+      "ms": 18470,
+      "details": {
+        "code": "HJKZ",
+        "hostView": [
+          {
+            "id": "ai1",
+            "kind": "ai",
+            "progress": 867
+          },
+          {
+            "id": "ai2",
+            "kind": "ai",
+            "progress": 819
+          },
+          {
+            "id": "h",
+            "kind": "local",
+            "progress": -150
+          },
+          {
+            "id": "p2",
+            "kind": "remote",
+            "progress": 645
+          }
+        ],
+        "guestMe": "p2"
+      }
+    },
+    {
+      "name": "map editor: draw a loop, route it, save and test drive",
+      "ok": false,
+      "ms": 42509,
+      "error": "editor: timed out waiting for racing on the new map (last: false)"
+    },
+    {
+      "name": "classic pages still load from classic/",
+      "ok": true,
+      "ms": 55748,
+      "details": {
+        "index.html": {
+          "title": "HGRC classic",
+          "newExceptions": []
+        },
+        "race.html": {
+          "title": "Self-driving car - Race",
+          "newExceptions": []
+        },
+        "camera.html": {
+          "title": "Self-driving car - Race",
+          "newExceptions": []
+        },
+        "phone.html": {
+          "title": "Self-driving car - Race",
+          "newExceptions": []
+        },
+        "sim.html": {
+          "title": "Self-driving car - Simulator",
+          "newExceptions": []
+        },
+        "world/index.html": {
+          "title": "World Editor",
+          "newExceptions": []
+        }
+      }
+    }
+  ],
+  "pages": [
+    {
+      "name": "main",
+      "exceptions": [],
+      "errors": [
+        "Connecting to 'https://odml.pa.googleapis.com/v1/log' violates the following Content Security Policy directive: \"connect-src 'self' blob: data:\". The action has been blocked.",
+        "Fetch API cannot load https://odml.pa.googleapis.com/v1/log. Refused to connect because it violates the document's Content Security Policy.",
+        "INFO: Created TensorFlow Lite XNNPACK delegate for CPU.",
+        "Connecting to 'https://odml.pa.googleapis.com/v1/log' violates the following Content Security Policy directive: \"connect-src 'self' blob: data:\". The action has been blocked.",
+        "Fetch API cannot load https://odml.pa.googleapis.com/v1/log. Refused to connect because it violates the document's Content Security Policy."
+      ],
+      "warnings": [
+        "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+        "[.WebGL-0x64d400d09200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+        "[.WebGL-0x64d400d09200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+        "[.WebGL-0x64d400d09200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+        "[.WebGL-0x64d400d09200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)",
+        "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+        "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+        "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+      ],
+      "blockedRequests": 0,
+      "requests": 68
+    },
+    {
+      "name": "guest",
+      "exceptions": [],
+      "errors": [],
+      "warnings": [],
+      "blockedRequests": 0,
+      "requests": 48
+    },
+    {
+      "name": "editor",
+      "exceptions": [],
+      "errors": [],
+      "warnings": [
+        "THREE.WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+      ],
+      "blockedRequests": 0,
+      "requests": 62
+    },
+    {
+      "name": "classic",
+      "exceptions": [],
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "warnings": [
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio"
+      ],
+      "blockedRequests": 0,
+      "requests": 204
+    }
+  ],
+  "requestsOutsideThisServer": [],
+  "screenshots": [
+    "menu.png",
+    "race-2d.png",
+    "pause.png",
+    "results.png",
+    "race-3d-city.png",
+    "calibration-fake-camera.png",
+    "mirror-ar-hands-lost.png",
+    "time-trial-ghost.png",
+    "split-screen.png",
+    "online-guest.png",
+    "online-host.png",
+    "editor-oval.png",
+    "editor-new-loop.png",
+    "classic-world-editor.png"
+  ]
+}

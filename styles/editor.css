@@ -1,0 +1,20 @@
+body.editor { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.ed-bar { display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: var(--panel); flex-wrap: wrap; }
+.ed-bar button, .ed-bar .button { padding: 6px 12px; font-size: 14px; }
+.ed-tools { display: flex; gap: 4px; }
+.ed-tools button.active { background: var(--accent2); color: #001018; border-color: var(--accent2); }
+.ed-sep { flex: 1; }
+.ed-main { flex: 1; display: flex; min-height: 0; }
+#ed-canvas { flex: 1; min-width: 0; display: block; background: #3a7d44; cursor: crosshair; }
+.ed-side { width: 320px; overflow: auto; padding: 10px 16px; background: var(--panel); font-size: 14px; }
+.ed-side input:not([type=checkbox]) { width: 100%; margin: 2px 0 0; }
+.ed-side label { margin: 6px 0; }
+.ed-check { padding-left: 18px; }
+.ed-check li.err { color: var(--danger); }
+.ed-check li.warn { color: var(--accent); }
+.ed-check li.ok { color: var(--ok); }
+.ed-help li { margin-bottom: 6px; color: var(--muted); }
+kbd { background: #0e161f; border: 1px solid #36506a; border-radius: 4px; padding: 0 4px; }
+dialog { background: var(--panel); color: var(--text); border: 1px solid #36506a; border-radius: 14px; max-width: 640px; width: 92vw; }
+dialog::backdrop { background: rgba(0,0,0,0.6); }
+dialog textarea { width: 100%; font: 12px/1.4 ui-monospace, monospace; background: #0e161f; color: var(--text); border: 1px solid #36506a; border-radius: 8px; padding: 8px; }

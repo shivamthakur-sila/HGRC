@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' blob: data:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>HGRC map editor</title>
+<link rel="stylesheet" href="styles/app.css">
+<link rel="stylesheet" href="styles/editor.css">
+<link rel="icon" href="data:,">
+</head>
+<body class="editor">
+<header class="ed-bar">
+  <a class="button subtle" href="index.html">← Game</a>
+  <div class="ed-tools" role="toolbar" aria-label="Tools">
+    <button data-tool="graph" class="active" title="Roads: click to add points and connect them (G)">Roads</button>
+    <button data-tool="route" title="Route: click points in driving order (T)">Route</button>
+    <button data-tool="marking" title="Markings: click a road to place one (M)">Markings</button>
+  </div>
+  <select id="marking-type" aria-label="Marking type"><option value="stop">Stop</option><option value="yield">Yield</option><option value="crossing">Crossing</option><option value="parking">Parking</option><option value="light">Traffic light</option></select>
+  <span class="ed-sep"></span>
+  <button id="ed-new">New</button>
+  <button id="ed-open">Open…</button>
+  <button id="ed-osm">Import OpenStreetMap…</button>
+  <button id="ed-decor">Regenerate buildings and trees</button>
+  <button id="ed-save" class="primary">Save to my maps</button>
+  <button id="ed-export">Export file</button>
+  <button id="ed-drive">Test drive</button>
+</header>
+<main class="ed-main">
+  <canvas id="ed-canvas" tabindex="0" aria-label="Map canvas"></canvas>
+  <aside class="ed-side">
+    <h3>Map</h3>
+    <label>Name <input id="m-name" maxlength="80"></label>
+    <label>Description <input id="m-desc" maxlength="300"></label>
+    <label>Author <input id="m-author" maxlength="80"></label>
+    <label>Licence <input id="m-license" maxlength="120"></label>
+    <label>Attribution <input id="m-attr" maxlength="300"></label>
+    <label>Source <input id="m-source" maxlength="200"></label>
+    <h3>Track</h3>
+    <label>Type <select id="t-type"><option value="circuit">Circuit (laps)</option><option value="sprint">Sprint (A to B)</option></select></label>
+    <label id="t-laps-row">Laps <input id="t-laps" type="number" min="1" max="20" value="3"></label>
+    <label>Road width <input id="p-width" type="number" min="60" max="400" step="10" value="120"></label>
+    <button id="t-clear">Clear route</button>
+    <h3>Check</h3>
+    <ul id="ed-check" class="ed-check" aria-live="polite"></ul>
+    <h3>Help</h3>
+    <ul class="ed-help">
+      <li><b>Roads</b>: click empty space to add a point (joined to the selected one). Click a point to select or join it. Drag to move. Right-click a point or road to delete it. Press <kbd>O</kbd> over a road to make it one-way, <kbd>R</kbd> to reverse it.</li>
+      <li><b>Route</b>: click points in driving order. Clicking a road adds a point there. Right-click removes the last waypoint. The first waypoint is the start line.</li>
+      <li><b>View</b>: drag with the right or middle mouse button (or hold Space) to pan; wheel to zoom.</li>
+    </ul>
+    <p class="fineprint" id="ed-stats"></p>
+  </aside>
+</main>
+
+<dialog id="dlg-open">
+  <h2>Open a map</h2>
+  <div id="open-list" class="map-list"></div>
+  <label class="file-label">…or a file (.json) <input type="file" id="open-file" accept=".json,application/json"></label>
+  <p id="open-error" class="error"></p>
+  <div class="actions"><button id="open-close">Close</button></div>
+</dialog>
+
+<dialog id="dlg-osm">
+  <h2>Import OpenStreetMap roads</h2>
+  <ol class="fineprint">
+    <li>Open <a href="https://overpass-turbo.eu/" target="_blank" rel="noopener noreferrer">overpass-turbo.eu</a> (an outside website), zoom to a small area (about 1 km) and run this query:</li>
+  </ol>
+  <textarea id="osm-query" rows="7" readonly></textarea>
+  <ol class="fineprint" start="2">
+    <li>Choose Export → "raw OSM data" (JSON), copy it and paste it below.</li>
+  </ol>
+  <textarea id="osm-text" rows="8" placeholder='{"elements": [...]}'></textarea>
+  <p class="fineprint">Map data © OpenStreetMap contributors, available under the Open Database Licence (ODbL). The attribution is added to the map automatically.</p>
+  <p id="osm-error" class="error"></p>
+  <div class="actions"><button id="osm-cancel">Cancel</button><button id="osm-go" class="primary">Import</button></div>
+</dialog>
+
+<script type="module" src="src/editor/editor.js"></script>
+</body>
+</html>

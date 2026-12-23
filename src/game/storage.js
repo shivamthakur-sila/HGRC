@@ -1,0 +1,78 @@
+// Local storage for settings, custom maps and time-trial ghosts. Everything stays in this browser.
+const SETTINGS_KEY = 'hgrc.settings.v1';
+const MAPS_KEY = 'hgrc.maps.v1';
+const GHOST_PREFIX = 'hgrc.ghost.v1.';
+
+export const DEFAULT_SETTINGS = Object.freeze({
+  renderer: '3d', // '3d' | '2d'
+  quality: 'medium', // 'low' | 'medium' | 'high'
+  volume: 0.7,
+  names: ['Player 1', 'Player 2'],
+  controls: ['hands', 'keyboard'], // hand steering first (D-001); the hand check offers the keyboard instead
+  aiCount: 5,
+  difficulty: 'medium', // 'easy' | 'medium' | 'hard' | 'mixed'
+  classicBrain: false,
+  items: true,
+  mapId: 'oval-raceway',
+  laps: 0, // 0 = the map's own lap count
+  ar: false,
+  rotate2d: true,
+  hands: { throttle: 'auto', fullLockDeg: 45, deadZoneDeg: 3, invert: false, showPreview: true, pauseWhenLost: true },
+  iceServers: '', // optional STUN/TURN URLs for online play beyond the local network (empty = LAN only)
+});
+
+function read(key, fallback) {
+  try {
+    const v = localStorage.getItem(key);
+    return v ? JSON.parse(v) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function write(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadSettings() {
+  const s = read(SETTINGS_KEY, {});
+  return { ...DEFAULT_SETTINGS, ...s, hands: { ...DEFAULT_SETTINGS.hands, ...(s.hands || {}) } };
+}
+
+export function saveSettings(s) {
+  return write(SETTINGS_KEY, s);
+}
+
+export function listCustomMaps() {
+  return read(MAPS_KEY, []);
+}
+
+export function saveCustomMap(map) {
+  const maps = listCustomMaps().filter((m) => m.id !== map.id);
+  maps.unshift(map);
+  if (!write(MAPS_KEY, maps)) throw new Error('Browser storage is full: delete a custom map or export it to a file.');
+}
+
+export function deleteCustomMap(id) {
+  write(
+    MAPS_KEY,
+    listCustomMaps().filter((m) => m.id !== id),
+  );
+}
+
+export function loadGhost(mapId, laps) {
+  return read(GHOST_PREFIX + mapId + '.' + laps, null);
+}
+
+export function saveGhost(mapId, laps, ghost) {
+  return write(GHOST_PREFIX + mapId + '.' + laps, ghost);
+}
+
+export function clearAll() {
+  for (const k of Object.keys(localStorage)) if (k.startsWith('hgrc.')) localStorage.removeItem(k);
+}

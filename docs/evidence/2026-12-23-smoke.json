@@ -1,0 +1,266 @@
+{
+  "date": "2026-12-23",
+  "chrome": "Chrome/159.0.8154.59",
+  "node": "v24.22.1",
+  "passed": 11,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "menu loads with bundled maps",
+      "ok": true,
+      "ms": 1921,
+      "details": {
+        "maps": 6
+      }
+    },
+    {
+      "name": "race vs AI in the 2D view: keyboard drives the car",
+      "ok": true,
+      "ms": 10222,
+      "details": {
+        "view": "2d",
+        "progress": 1284,
+        "speed": 194,
+        "cars": 4,
+        "place": 3
+      }
+    },
+    {
+      "name": "pause, results screen",
+      "ok": true,
+      "ms": 3901,
+      "details": {
+        "paused": true,
+        "rows": 4
+      }
+    },
+    {
+      "name": "race in the 3D view (WebGL via SwiftShader)",
+      "ok": true,
+      "ms": 14733,
+      "details": {
+        "view": "3d",
+        "progress": 341,
+        "drawCalls": 176,
+        "triangles": 132034
+      }
+    },
+    {
+      "name": "hand tracking loads under the CSP and runs on the fake camera",
+      "ok": true,
+      "ms": 39139,
+      "details": {
+        "delegate": "CPU",
+        "switched": "GPU detection was slow (597 ms): switched to CPU",
+        "frames": 41,
+        "fps": 4,
+        "detectMs": 457,
+        "hands": 0,
+        "status": "Show both hands to the camera. (4 fps)",
+        "error": null,
+        "video": "640x360",
+        "cameraClosedAfterFallback": true
+      }
+    },
+    {
+      "name": "mirror AR over the camera image; a solo race pauses when hands are lost",
+      "ok": true,
+      "ms": 13196,
+      "details": {
+        "title": "Hands lost",
+        "paused": true,
+        "ar": true,
+        "video": true,
+        "transparent": true,
+        "speed": 0
+      }
+    },
+    {
+      "name": "time trial records a ghost",
+      "ok": true,
+      "ms": 15111,
+      "details": {
+        "note": "First time set: 0:02.90. Race again to chase your ghost.",
+        "ghosts": 1
+      }
+    },
+    {
+      "name": "split screen with two keyboards",
+      "ok": true,
+      "ms": 15439,
+      "details": {
+        "p1": 365,
+        "p2": 257,
+        "views": 2
+      }
+    },
+    {
+      "name": "online: host and client in two tabs (WebRTC on this machine)",
+      "ok": true,
+      "ms": 21649,
+      "details": {
+        "code": "5TTL",
+        "hostView": [
+          {
+            "id": "ai1",
+            "kind": "ai",
+            "progress": 635
+          },
+          {
+            "id": "ai2",
+            "kind": "ai",
+            "progress": 576
+          },
+          {
+            "id": "h",
+            "kind": "local",
+            "progress": -150
+          },
+          {
+            "id": "p2",
+            "kind": "remote",
+            "progress": 435
+          }
+        ],
+        "guestMe": "p2",
+        "menu": {
+          "open": true,
+          "title": "Online race",
+          "phase": "racing"
+        }
+      }
+    },
+    {
+      "name": "map editor: draw a loop, route it, save and test drive",
+      "ok": true,
+      "ms": 21508,
+      "details": {
+        "loaded": {
+          "points": 44,
+          "segments": 44
+        },
+        "built": {
+          "points": 5,
+          "segments": 5,
+          "length": 6488,
+          "check": [
+            "ok: Track OK: 6488 units (0.65 km) × 3 laps."
+          ]
+        },
+        "saved": [
+          "smoke-test-loop"
+        ]
+      }
+    },
+    {
+      "name": "classic pages still load from classic/",
+      "ok": true,
+      "ms": 58982,
+      "details": {
+        "index.html": {
+          "title": "HGRC classic",
+          "newExceptions": []
+        },
+        "race.html": {
+          "title": "Self-driving car - Race",
+          "newExceptions": []
+        },
+        "camera.html": {
+          "title": "Self-driving car - Race",
+          "newExceptions": []
+        },
+        "phone.html": {
+          "title": "Self-driving car - Race",
+          "newExceptions": []
+        },
+        "sim.html": {
+          "title": "Self-driving car - Simulator",
+          "newExceptions": []
+        },
+        "world/index.html": {
+          "title": "World Editor",
+          "newExceptions": []
+        }
+      }
+    }
+  ],
+  "pages": [
+    {
+      "name": "main",
+      "exceptions": [],
+      "errors": [
+        "Connecting to 'https://odml.pa.googleapis.com/v1/log' violates the following Content Security Policy directive: \"connect-src 'self' blob: data:\". The action has been blocked.",
+        "Fetch API cannot load https://odml.pa.googleapis.com/v1/log. Refused to connect because it violates the document's Content Security Policy.",
+        "INFO: Created TensorFlow Lite XNNPACK delegate for CPU.",
+        "Connecting to 'https://odml.pa.googleapis.com/v1/log' violates the following Content Security Policy directive: \"connect-src 'self' blob: data:\". The action has been blocked.",
+        "Fetch API cannot load https://odml.pa.googleapis.com/v1/log. Refused to connect because it violates the document's Content Security Policy."
+      ],
+      "warnings": [
+        "[.WebGL-0x11a4003d5c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+        "[.WebGL-0x11a4003d5c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+        "[.WebGL-0x11a4003d5c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+        "[.WebGL-0x11a4003d5c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+      ],
+      "blockedRequests": 0,
+      "requests": 63
+    },
+    {
+      "name": "guest",
+      "exceptions": [],
+      "errors": [],
+      "warnings": [],
+      "blockedRequests": 0,
+      "requests": 43
+    },
+    {
+      "name": "editor",
+      "exceptions": [],
+      "errors": [],
+      "warnings": [],
+      "blockedRequests": 0,
+      "requests": 62
+    },
+    {
+      "name": "classic",
+      "exceptions": [],
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "warnings": [
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio"
+      ],
+      "blockedRequests": 0,
+      "requests": 204
+    }
+  ],
+  "requestsOutsideThisServer": [],
+  "screenshots": [
+    "menu.png",
+    "race-2d.png",
+    "pause.png",
+    "results.png",
+    "race-3d-city.png",
+    "calibration-fake-camera.png",
+    "mirror-ar-hands-lost.png",
+    "time-trial-ghost.png",
+    "split-screen.png",
+    "online-guest.png",
+    "online-host.png",
+    "editor-oval.png",
+    "editor-new-loop.png",
+    "test-drive-new-loop.png",
+    "classic-world-editor.png"
+  ]
+}

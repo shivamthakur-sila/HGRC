@@ -1,0 +1,509 @@
+{
+  "description": "Runtime probe of HGRC commit f8ca25b. Read-only Runtime.evaluate expressions, simulated arrow keys and screenshots via the Chrome DevTools Protocol. See docs/running-and-testing.md.",
+  "date": "2026-12-22",
+  "environment": {
+    "os": "Windows 11 Pro 10.0.26200",
+    "browser": "Google Chrome 159.0.8154.59 (headless=new, fresh profile per page, --mute-audio, fake media device)",
+    "server": "python -m http.server (Python 3.12.10) on 127.0.0.1:8765",
+    "driver": "Node v24.22.1 built-in fetch/WebSocket (no packages)"
+  },
+  "notes": [
+    "Headless frame rates (rafFps) are environment-specific and not representative of player hardware.",
+    "camera.html: the fake capture device delivered no frames (video 0x0); no real webcam was used.",
+    "world/index.html attempt 1 stalled during transfer of the 5.4 MB map (no follow-up car.png request in the server log); attempt 2 paused with the debugger; attempt 3 succeeded.",
+    "Screenshot filenames below are the original capture names; in docs/screenshots they are renamed with a 2026-12-22_ prefix."
+  ],
+  "runs": [
+    {
+      "run": "run1",
+      "startedAt": "2026-12-22T18:04:14.460Z",
+      "pages": [
+        {
+          "page": "/index.html",
+          "viewport": {
+            "w": 1280,
+            "h": 720
+          },
+          "mobile": false,
+          "results": [
+            {
+              "atMs": 2531,
+              "label": "pathAfterRedirect",
+              "value": "/camera.html"
+            }
+          ],
+          "events": [
+            {
+              "type": "log.error",
+              "text": "Failed to load resource: the server responded with a status of 404 (File not found)",
+              "url": "http://127.0.0.1:8765/favicon.ico",
+              "count": 1
+            },
+            {
+              "type": "log.warning",
+              "text": "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+              "url": "http://127.0.0.1:8765/sound.js",
+              "line": 37,
+              "count": 1
+            }
+          ]
+        },
+        {
+          "page": "/race.html",
+          "viewport": {
+            "w": 1280,
+            "h": 720
+          },
+          "mobile": false,
+          "results": [
+            {
+              "atMs": 2074,
+              "screenshot": "race-countdown.png"
+            },
+            {
+              "atMs": 2116,
+              "label": "beforeGo",
+              "value": {
+                "started": false,
+                "total": 101,
+                "ai": 100,
+                "player": "Me",
+                "playerType": "KEYS",
+                "bestBrainInStorage": null,
+                "aiShareOneBrainObject": true,
+                "playerBrainIsCarInfoBrain": true,
+                "distinctAiControlCombosBeforeGo": 16,
+                "distinctAiStartPositions": 1,
+                "physics": {
+                  "maxSpeed": 8,
+                  "acceleration": 0.08,
+                  "friction": 0.04
+                },
+                "sensor": {
+                  "rayCount": 2,
+                  "raySpread": 0.8,
+                  "rayLength": 350,
+                  "rayOffset": -0.4
+                },
+                "brainShape": [
+                  "3->4",
+                  "4->4"
+                ],
+                "corridorSkeletonSegments": 10,
+                "roadBorderSegments": 126,
+                "markings": [
+                  "start",
+                  "target"
+                ],
+                "getIntersectionHasEpsilon": false
+              }
+            },
+            {
+              "atMs": 4639,
+              "label": "afterGo",
+              "value": {
+                "started": true,
+                "frameCount": 12,
+                "counterText": ""
+              }
+            },
+            {
+              "atMs": 4751,
+              "action": "keyDown ArrowUp"
+            },
+            {
+              "atMs": 9444,
+              "label": "after4sOfArrowUp",
+              "value": {
+                "playerSpeed": 0,
+                "playerProgress": 0.0296,
+                "playerRank": 1,
+                "distinctAiPositions": 2,
+                "aiProgressMin": 0.0234,
+                "aiProgressMax": 0.0237,
+                "top5": [
+                  "Me",
+                  "AI17",
+                  "AI25",
+                  "AI36",
+                  "AI41"
+                ],
+                "finished": 0
+              }
+            },
+            {
+              "atMs": 9931,
+              "screenshot": "race-keyboard.png"
+            },
+            {
+              "atMs": 9962,
+              "action": "keyUp ArrowUp"
+            },
+            {
+              "atMs": 12007,
+              "label": "rafFps",
+              "value": 27
+            }
+          ],
+          "events": [
+            {
+              "type": "log.warning",
+              "text": "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+              "url": "http://127.0.0.1:8765/sound.js",
+              "line": 37,
+              "count": 4
+            },
+            {
+              "type": "log.error",
+              "text": "Failed to load resource: the server responded with a status of 404 (File not found)",
+              "url": "http://127.0.0.1:8765/favicon.ico",
+              "count": 2
+            },
+            {
+              "type": "log.warning",
+              "text": "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+              "url": "http://127.0.0.1:8765/sound.js",
+              "line": 56,
+              "count": 1
+            },
+            {
+              "type": "log.warning",
+              "text": "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+              "url": "http://127.0.0.1:8765/sound.js",
+              "line": 67,
+              "count": 1
+            }
+          ]
+        },
+        {
+          "page": "/camera.html",
+          "viewport": {
+            "w": 1280,
+            "h": 720
+          },
+          "mobile": false,
+          "results": [
+            {
+              "atMs": 2024,
+              "label": "cameraInit",
+              "value": {
+                "controls": "CameraControls",
+                "hasVideo": true,
+                "video": "0x0",
+                "previewCanvas": "300x150",
+                "threshold": 50
+              }
+            },
+            {
+              "atMs": 7032,
+              "label": "cameraAfterGo",
+              "value": {
+                "started": true,
+                "tilt": "0",
+                "tiltIsNaN": false,
+                "forward": true,
+                "reverse": false,
+                "expectedSize": "0",
+                "playerSpeed": 3.2,
+                "detectOnBlankFrame": {
+                  "returnsNull": false,
+                  "leftX": "NaN"
+                }
+              }
+            },
+            {
+              "atMs": 7660,
+              "screenshot": "camera-markers.png"
+            }
+          ],
+          "events": [
+            {
+              "type": "log.warning",
+              "text": "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+              "url": "http://127.0.0.1:8765/sound.js",
+              "line": 37,
+              "count": 3
+            },
+            {
+              "type": "log.error",
+              "text": "Failed to load resource: the server responded with a status of 404 (File not found)",
+              "url": "http://127.0.0.1:8765/favicon.ico",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "page": "/sim.html",
+          "viewport": {
+            "w": 1280,
+            "h": 720
+          },
+          "mobile": false,
+          "results": [
+            {
+              "atMs": 887,
+              "label": "simInit",
+              "value": {
+                "cars": 500,
+                "bestBrainInStorage": null,
+                "shareOneBrainObject": true,
+                "trafficCars": 0,
+                "roadBorderSegments": 122
+              }
+            },
+            {
+              "atMs": 7097,
+              "label": "simAfter7s",
+              "value": {
+                "damaged": 0,
+                "alive": 500,
+                "bestFitness": 25.2,
+                "distinctPositions": 3
+              }
+            },
+            {
+              "atMs": 9055,
+              "screenshot": "sim.png"
+            },
+            {
+              "atMs": 11164,
+              "label": "rafFps",
+              "value": 6
+            }
+          ],
+          "events": [
+            {
+              "type": "log.error",
+              "text": "Failed to load resource: the server responded with a status of 404 (File not found)",
+              "url": "http://127.0.0.1:8765/favicon.ico",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "run": "run3",
+      "startedAt": "2026-12-22T18:17:39.315Z",
+      "pages": [
+        {
+          "page": "/phone.html",
+          "viewport": {
+            "w": 412,
+            "h": 915
+          },
+          "mobile": true,
+          "results": [
+            {
+              "atMs": 0,
+              "label": "loadState",
+              "value": "load event"
+            },
+            {
+              "atMs": 6812,
+              "label": "phoneAfterGo",
+              "value": {
+                "controls": "PhoneControls",
+                "tilt": 0,
+                "forward": true,
+                "reverse": false,
+                "canvasTransform": "translate(-50%, -50%) rotate(0rad)",
+                "playerSpeed": 0.12,
+                "deviceMotionPermissionApi": "function"
+              }
+            },
+            {
+              "atMs": 8874,
+              "screenshot": "phone.png"
+            }
+          ],
+          "events": [
+            {
+              "type": "log.warning",
+              "text": "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+              "url": "http://127.0.0.1:8765/sound.js",
+              "line": 37,
+              "count": 4
+            },
+            {
+              "type": "log.error",
+              "text": "Failed to load resource: the server responded with a status of 404 (File not found)",
+              "url": "http://127.0.0.1:8765/favicon.ico",
+              "count": 1
+            },
+            {
+              "type": "log.warning",
+              "text": "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+              "url": "http://127.0.0.1:8765/sound.js",
+              "line": 56,
+              "count": 1
+            },
+            {
+              "type": "log.warning",
+              "text": "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+              "url": "http://127.0.0.1:8765/sound.js",
+              "line": 67,
+              "count": 1
+            },
+            {
+              "type": "log.warning",
+              "text": "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+              "url": "http://127.0.0.1:8765/sound.js",
+              "line": 17,
+              "count": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "run": "run4 (editor attempt 1, stalled)",
+      "startedAt": "2026-12-22T18:20:59.436Z",
+      "pages": [
+        {
+          "page": "/world/index.html",
+          "viewport": {
+            "w": 1280,
+            "h": 1150
+          },
+          "mobile": false,
+          "results": [
+            {
+              "atMs": 0,
+              "label": "loadState",
+              "value": "load event NOT seen within 30 s"
+            },
+            {
+              "atMs": 23017,
+              "label": "editorInit",
+              "timeout": "Runtime.evaluate"
+            },
+            {
+              "atMs": 43025,
+              "screenshot": "world-editor.png",
+              "timeout": true
+            },
+            {
+              "atMs": 63029,
+              "label": "rafFps",
+              "timeout": "Runtime.evaluate"
+            }
+          ],
+          "events": []
+        }
+      ]
+    },
+    {
+      "run": "run5 (editor attempt 2, debugger pauses)",
+      "startedAt": "2026-12-22T18:24:11.038Z",
+      "pages": [
+        {
+          "page": "/world/index.html",
+          "viewport": {
+            "w": 1280,
+            "h": 1150
+          },
+          "mobile": false,
+          "results": [
+            {
+              "atMs": 0,
+              "label": "loadState",
+              "value": "load event NOT seen yet"
+            },
+            {
+              "atMs": 1135,
+              "label": "pause1",
+              "value": [
+                "(anonymous) @ :1"
+              ]
+            },
+            {
+              "atMs": 6046,
+              "label": "pause2",
+              "value": [
+                "animate @ :95"
+              ]
+            },
+            {
+              "atMs": 12020,
+              "label": "pause3",
+              "value": [
+                "animate @ :95"
+              ]
+            }
+          ],
+          "events": [
+            {
+              "type": "log.error",
+              "text": "Failed to load resource: the server responded with a status of 404 (File not found)",
+              "url": "http://127.0.0.1:8765/favicon.ico",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "run": "run6 (editor attempt 3)",
+      "startedAt": "2026-12-22T18:25:21.282Z",
+      "pages": [
+        {
+          "page": "/world/index.html",
+          "viewport": {
+            "w": 1280,
+            "h": 1150
+          },
+          "mobile": false,
+          "results": [
+            {
+              "atMs": 0,
+              "label": "loadState",
+              "value": "load event"
+            },
+            {
+              "atMs": 3021,
+              "label": "editorInit",
+              "value": {
+                "points": 446,
+                "segments": 472,
+                "oneWay": 179,
+                "buildings": 433,
+                "trees": 500,
+                "markings": [
+                  "start",
+                  "target"
+                ],
+                "zoom": 1.6000000000000014,
+                "getIntersectionHasEpsilon": true,
+                "osmLoaded": true
+              }
+            },
+            {
+              "atMs": 3599,
+              "screenshot": "world-editor.png"
+            },
+            {
+              "atMs": 5634,
+              "label": "rafFps",
+              "value": 34
+            }
+          ],
+          "events": [
+            {
+              "type": "log.error",
+              "text": "Failed to load resource: the server responded with a status of 404 (File not found)",
+              "url": "http://127.0.0.1:8765/favicon.ico",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "nodeWorldLoadTimings": {
+    "note": "World.load() timed in a Node vm sandbox with stubbed browser objects, not in a browser",
+    "path_finding.world_ms": 127,
+    "big_with_target.world_ms": 855,
+    "big.world_ms": 1129
+  }
+}

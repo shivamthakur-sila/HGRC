@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+# local HTTPS certificates (see docs/running-and-testing.md)
+certs/
+# smoke-test scratch output
+.smoke/
+vendor/

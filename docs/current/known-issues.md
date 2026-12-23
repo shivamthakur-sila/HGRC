@@ -1,0 +1,95 @@
+# Known issues (new app)
+
+> Status: the new-app code of 2026-12-23, committed locally on 2026-12-23 on branch `hand-steering-build` (not pushed; parent commit `f8ca25b`).
+> Sources: unit and browser smoke tests on 2026-12-23, and a code read of every area by separate review passes the same day. Issues found then and **already fixed** are in section 3; section 1 lists what is **still open**.
+> IDs continue the classic list ([../classic/known-issues.md](../classic/known-issues.md), KI-01 to KI-27), so every KI number is unique in the project.
+> Severity: **High** blocks a planned use or gives wrong results. **Medium** is a visible defect or a real risk. **Low** is cleanup, polish or performance.
+
+## 1. Open issues
+
+| ID | Issue | Evidence | Severity |
+|---|---|---|---|
+| KI-28 | **Hand steering has never been used by a person.** Gesture thresholds (fist curl 0.75, pinch 0.33/0.45, push 1.05/0.93), steering feel, delay, arm fatigue and tracking in poor light are all unconfirmed. Every automated check used Chrome's fake camera, a test pattern with no hands in it. | `[UNKNOWN]`. See [controls.md](controls.md) and the manual checks in [../running-and-testing.md](../running-and-testing.md#5-manual-checks-not-yet-done-by-a-person). | High (the core feature) |
+| KI-29 | Two-hand mode picks the **two largest hands** in every frame and doesn't lock on to the player. A bystander's bigger hand can take over the wheel. | `[CODE]` [handSteering.js](../../src/input/hands/handSteering.js) (`#select`) | Medium |
+| KI-30 | Two players sharing one camera get **2 tracked hands in total**. If one of them raises a second hand, the other can lose theirs. | `[CODE]` `makeInputs` in [app.js](../../src/game/app.js) | Medium |
+| KI-31 | Hand detection runs **on the main thread**. Slow frames (about 250–550 ms in headless Chrome) block drawing. Below about 4 fps the race also runs slower than real time, because a frame's time step is capped at 0.25 s. | `[RUNTIME]` frame times in [../evidence/2026-12-23-smoke.json](../evidence/2026-12-23-smoke.json). `[CODE]` [handTracker.js](../../src/input/hands/handTracker.js), [session.js](../../src/game/session.js). Real hardware `[UNKNOWN]`. | Medium |
+| KI-32 | The signalling server has **no rate limits**. Room codes (4 characters from 32, about 1 million) can be guessed, and the host can't approve or remove a joiner. The poll token travels in the URL's query string. **The server listens only on this computer by default**; this matters once it's opened to a network, and must be fixed before any internet hosting. | `[CODE]` [server.mjs](../../server/server.mjs) | Medium |
+| KI-33 | Online: the protocol version in `welcome` is never checked. ICE has no trickle and a 2.5 s gathering limit, so slow STUN/TURN candidates may be lost. STUN/TURN haven't been tried at all. | `[CODE]` [online.js](../../src/net/online.js), [peer.js](../../src/net/peer.js) | Low (LAN default) |
+| KI-34 | When a player leaves an online race, the AI that takes over their car still counts as a human for the "all humans finished" rule. The race then waits for that car, or for the 40 s grace period. | `[CODE]` `takeOver` in [session.js](../../src/game/session.js), [race.js](../../src/sim/race.js) | Low |
+| KI-35 | Split screen lets both players choose the same device, for example both "Gamepad 1". | `[CODE]` set-up in [app.js](../../src/game/app.js) | Low |
+| KI-36 | On sprints shorter than about 1,430 units, the back-row grid slots clamp to the same spot, so cars start overlapping. The map checks don't warn about it. | `[CODE]` [track.js](../../src/maps/track.js) (`gridSlot`). `[INFERRED]` threshold. | Low |
+| KI-37 | Traffic lights never change (`updateLights` isn't called), and markings aren't drawn in the 3D view. Classic KI-27 is only partly fixed. | `[CODE]` [markings.js](../../src/world/markings.js), [session.js](../../src/game/session.js) | Low (no bundled map uses lights) |
+| KI-38 | Custom maps can only be deleted all at once (Settings → Delete…). Ghosts are keyed by map id and lap count, so editing and re-saving a map keeps its old best time. | `[CODE]` [storage.js](../../src/game/storage.js) | Low |
+| KI-39 | The editor has no undo. Removing overlapping buildings compares every pair, which may be slow on large OpenStreetMap imports. | `[CODE]` [editor.js](../../src/editor/editor.js), [world.js](../../src/world/world.js) | Low |
+| KI-40 | The mirror-AR hand overlay canvas is sized once from the window, with no resize handling or device-pixel-ratio scaling. | `[CODE]` `runSession` in [app.js](../../src/game/app.js) | Low |
+| KI-41 | In split screen at 1280×720, the minimap at the top centre covers player 2's name label. | `[RUNTIME]` [../screenshots/2026-12-23_split-screen.png](../screenshots/2026-12-23_split-screen.png) | Low |
+| KI-42 | `window.__hgrc` and `window.__editor` (test hooks) are always set. `__hgrc` includes the online session and its room token. The page's CSP only runs this server's scripts, which limits the risk. | `[CODE]` [app.js](../../src/game/app.js), [editor.js](../../src/editor/editor.js) | Low |
+| KI-43 | The editor's `#edit=<id>` link works, but nothing in the game links to it. | `[CODE]` [editor.js](../../src/editor/editor.js) | Low |
+| KI-44 | **By design, worth knowing:** a local race stops while its tab is hidden. On a hidden host tab, the host's own hand input goes "lost" and brakes. Online races can't be paused; the II button opens a quit menu instead. | `[CODE]` [session.js](../../src/game/session.js), [ticker.js](../../src/game/ticker.js) | Low |
+| KI-45 | The game server also serves `docs/` (screenshots and evidence included). With `--host 0.0.0.0`, anyone on that network can read them. | `[CODE]` `PUBLIC` in [server.mjs](../../server/server.mjs) | Low |
+| KI-46 | Unused code: `generateBorders`, `generateLaneGuides` and `generate` in [world.js](../../src/world/world.js), and the `difficulty` field in [maps/index.json](../../maps/index.json). | `[CODE]` | Low (cleanup) |
+| KI-47 | **Before any public release:** HGRC has no `LICENSE`; the classic course code's licence (and so that of the ported `src/` files) is unchecked; the hand model is probably Apache-2.0, but that comes from a third-party copy and is not confirmed from Google's own model card. | [../provenance.md](../provenance.md#6-to-do-before-any-public-release-proposed) | High for release, none for local use |
+| KI-48 | Two OpenStreetMap imports saved without renaming both get the id `osm-map`, so the second replaces the first in "my maps". | `[INFERRED]` from [editor.js](../../src/editor/editor.js) and [storage.js](../../src/game/storage.js); not tried | Low |
+| KI-49 | A TURN password entered in Settings is stored in plain text in the browser's localStorage and shown in the Settings field. | `[CODE]` [storage.js](../../src/game/storage.js), [index.html](../../index.html) | Low (TURN not set up by default) |
+
+## 2. Not verified (no evidence either way)
+
+Real webcams with real hands, phones (tilt and touch, iOS permission), gamepads, Safari and Firefox, frame rates on real GPUs, audio by ear, online play between two devices, LAN play over HTTPS, STUN/TURN, more than two online players, and packet loss. `[UNKNOWN]`. The manual checklist is in [../running-and-testing.md](../running-and-testing.md#5-manual-checks-not-yet-done-by-a-person).
+
+## 3. Found and fixed on 2026-12-23
+
+Kept as history. Evidence: the tests named, `npm test` (42/42) and the final smoke run ([../evidence/2026-12-23-smoke.json](../evidence/2026-12-23-smoke.json)).
+
+| Area | What was wrong | Fix |
+|---|---|---|
+| Rendering | The 3D view failed after a 2D race ("existing context of a different type") | Every race gets a fresh canvas |
+| Rendering | Old WebGL contexts stayed alive after each race; with several windows racing, the software GPU starved a later window (2 frames in 20 s) | `dispose()` also calls `forceContextLoss()`; the smoke test closes windows it no longer needs |
+| Online | The host's race stuck in the countdown while its tab was in the background (no animation frames) | A Worker-based ticker keeps the host simulating; stale guest input brakes |
+| Online | Guest input was ignored (the entrant check used the wrong field) | Remote cars matched by `peer` |
+| Online | A friend joining while the host opened the camera got no car | Inputs are prepared before the player list is read |
+| Online | A late joiner waited forever; there was no way to leave a race; closing a tab left the room for about 45 s | "Race already started" reply; a quit menu; `pagehide` leaves the room |
+| Online | Any guest could send a connection message to another guest; chunk sizes weren't checked; a brief `disconnected` state ended the link | Guests may only message the host, and only the host's messages are accepted; chunks validated; 5 s grace |
+| Online | TURN logins were dropped | `turn:USER:PASSWORD@host:port` is parsed |
+| Server | A malformed request target could crash the server; a file read error could crash it | 400 reply before routing; files streamed with `pipeline` |
+| Server | Other websites could post to the API (no preflight), frame the pages, and the 8 MB model was downloaded on every load; it listened on all networks by default | JSON content type required; `X-Frame-Options` and `frame-ancestors`; ETag with 304; listens on 127.0.0.1 unless `--host 0.0.0.0` |
+| Hands | One-hand players could pick up items but never use them; pinch-throttle players had no item gesture | One hand uses the wheel's gestures; pinch throttle uses items automatically |
+| Hands | Calibration needed 3 frames after 1 s, so a slow tracker could finish mid-race; the check screen waited a fixed 1.1 s; push throttle didn't work before calibration | 3 s fallback and cancel; the check screen waits for the result; first hand size = neutral |
+| Hands | The GPU→CPU switch effectively needed about 137 ms per frame, not 120 ms | Average of frames 6–20; the switch was seen working in the smoke runs |
+| Hands | Leaving the hand check with Back left the camera on | Camera released |
+| Hands, touch | Hand and touch players had no way to reset a stuck car | Reset by itself after 4 s stuck or going the wrong way |
+| Touch | Desktop browsers with the tilt API but no sensor gave no way to steer; the tilt neutral was never set | Arrow buttons until tilt data arrives; first reading = neutral |
+| Race | The countdown never announced "3"; finished cars slowly rolled backwards; braking left a slow creep | Count 3 event; no reverse after finishing; brake stops at 0 |
+| AI | Easy AI held its boost all race; flashes were wasted on finished cars | Boost relative to the level's top speed; flash ignores finished cars and ghosts |
+| Maps | A loaded map with a bundled map's id was hidden; the lap choice carried over to other maps; marking fields weren't fully checked; OpenStreetMap import kept the previous map's name and dates; large imports could overflow `Math.min(...)` | `-custom` id; laps remembered per map; stricter validation; fresh metadata; bounds by loop |
+| Settings | Player 1 defaulted to the keyboard, contrary to P-017 | Player 1 defaults to hands |
+| Text and settings | The in-app help described the old one-hand gestures; the online quit menu told the host the computer would take over (the race ends for everyone); a stray `%` in a TURN login threw an error | Help and menu text corrected; `%` kept as typed (unit test) |
+
+## 4. Classic issues in the new app
+
+The classic app itself is unchanged apart from KI-18 and KI-19. This table says how the **new app** handles each classic issue.
+
+| Classic issue | In the new app |
+|---|---|
+| KI-01 frame-rate physics | Fixed: fixed 60 Hz simulation, per-second units ([architecture.md](architecture.md)) |
+| KI-02, KI-03, KI-24 blue-marker detection | Not applicable: blue markers replaced by hand tracking |
+| KI-04 one keyboard player | Fixed: shared key state, separate layouts for split screen |
+| KI-05 iOS motion permission | Fixed in code (asked from a tap); **not tried on a device** |
+| KI-06 tilt not reversed | Fixed: one `steer` value for every control, applied the same way forwards and backwards |
+| KI-07 shared AI brain | Fixed: one driver object per AI car, seeded random numbers |
+| KI-08 no car contacts, repeated explosions | Fixed: car-to-car collisions; hit sounds only above a strength threshold |
+| KI-09 autoplay-blocked audio | Fixed: audio starts on the first click or key press |
+| KI-10 races need a Target | Fixed: tracks are defined by waypoints and validated |
+| KI-11 maps are executable JavaScript | Fixed: JSON maps, validated, never executed |
+| KI-12, KI-13 editor doesn't regenerate or load files | Fixed: new editor regenerates and opens files |
+| KI-14 OpenStreetMap one-way bug | Fixed: one-way from real tags only (unit test) |
+| KI-15 unreachable target crash | Fixed: a readable error (unit test) |
+| KI-16 editor key listeners | Not applicable: editor rewritten |
+| KI-17 duplicate helpers | Fixed: one geometry module |
+| KI-18, KI-19 encoding and charset | Fixed in the classic files too (2026-12-23) |
+| KI-20 no depth sorting, flat opponents | Fixed: three.js 3D view with modelled cars |
+| KI-21 leaderboard rewritten each frame | Not applicable: the HUD shows place and laps, not a full table |
+| KI-22 sensors on the player's car | Fixed: only AI drivers sense the track |
+| KI-23 phone view off-centre | Not applicable: phone page not ported; touch buttons are part of the game screen |
+| KI-25 `alert` on camera failure | Fixed: message on the hand check, plus "Use keyboard instead" |
+| KI-26 repository hygiene | Partly: `.DS_Store` removed, tests and README added; no `LICENSE` yet (KI-47) |
+| KI-27 traffic lights | Partly: see KI-37 |

@@ -1,0 +1,194 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { HandSteering } from '../src/input/hands/handSteering.js';
+import { OneEuroFilter } from '../src/input/hands/oneEuro.js';
+import { curl, pinchRatio, palmCenter } from '../src/input/hands/handGeometry.js';
+
+// Synthetic hand: 21 landmarks in normalised image coordinates. `pose` = 'open' | 'fist' | 'pinch'.
+function hand(cx, cy, { size = 0.12, roll = 0, pose = 'open' } = {}) {
+  const pts = [];
+  const local = [
+    [0, 0.5], // 0 wrist
+    [-0.25, 0.35], [-0.38, 0.2], [-0.45, 0.05], [-0.5, -0.08], // thumb 1-4
+    [-0.18, -0.05], [-0.2, -0.35], [-0.21, -0.55], [-0.22, -0.72], // index 5-8
+    [0, -0.08], [0, -0.4], [0, -0.62], [0, -0.8], // middle 9-12
+    [0.16, -0.05], [0.18, -0.35], [0.19, -0.55], [0.2, -0.7], // ring 13-16
+    [0.3, 0.02], [0.33, -0.22], [0.35, -0.36], [0.36, -0.5], // little 17-20
+  ];
+  if (pose === 'fist') {
+    // tips folded back towards the palm
+    for (const [pip, tip] of [[6, 8], [10, 12], [14, 16], [18, 20]]) {
+      local[tip] = [local[pip][0], local[pip][1] + 0.45];
+      local[tip - 1] = [local[pip][0], local[pip][1] + 0.2];
+    }
+  }
+  if (pose === 'pinch') local[4] = [...local[8]];
+  const c = Math.cos(roll);
+  const s = Math.sin(roll);
+  for (const [x, y] of local) {
+    const rx = x * c - y * s;
+    const ry = x * s + y * c;
+    // image x is mirrored for the player (selfie view), so flip x here to keep screen = world
+    pts.push({ x: 1 - (cx + (rx * size) / (16 / 9)), y: cy + ry * size, z: 0 });
+  }
+  return { landmarks: pts, score: 0.95 };
+}
+
+/** Two palms at screen positions rotated about their midpoint by `deg` (clockwise = right). */
+function wheel(deg, opts = {}) {
+  const a = (deg * Math.PI) / 180;
+  const r = 0.22;
+  const mx = 0.5;
+  const my = 0.5;
+  const dx = Math.cos(a) * r;
+  const dy = Math.sin(a) * r * (16 / 9);
+  return [hand(mx - dx, my - dy, opts), hand(mx + dx, my + dy, opts)];
+}
+
+const ASPECT = 16 / 9;
+
+test('synthetic hands: geometry helpers', () => {
+  assert.equal(curl(hand(0.5, 0.5).landmarks, ASPECT), 0);
+  assert.equal(curl(hand(0.5, 0.5, { pose: 'fist' }).landmarks, ASPECT), 1);
+  assert.ok(pinchRatio(hand(0.5, 0.5, { pose: 'pinch' }).landmarks, ASPECT) < 0.05);
+  assert.ok(pinchRatio(hand(0.5, 0.5).landmarks, ASPECT) > 0.6);
+  const pc = palmCenter(hand(0.3, 0.5).landmarks, ASPECT);
+  assert.ok(Math.abs(pc.x / ASPECT - 0.3) < 0.05, 'mirroring puts the palm back where it was drawn');
+});
+
+function feed(st, frames, t0 = 0, dtMs = 33) {
+  let t = t0;
+  for (const f of frames) {
+    st.update(f, t, ASPECT);
+    t += dtMs;
+  }
+  return t;
+}
+
+test('two-hand wheel: level = straight, turning clockwise steers right, full lock at 45 degrees', () => {
+  const st = new HandSteering();
+  let t = feed(st, Array(10).fill(wheel(0)));
+  assert.equal(st.output(t).steer, 0);
+  assert.equal(st.output(t).throttle, 1, 'auto throttle');
+  t = feed(st, Array(30).fill(wheel(20)), t);
+  const right = st.output(t).steer;
+  const expected = ((20 - 3) / 42) ** 1.2;
+  assert.ok(right > 0 && Math.abs(right - expected) < 0.05, `steer ${right} ≈ ${expected}`);
+  t = feed(st, Array(30).fill(wheel(-60)), t);
+  assert.equal(st.output(t).steer, -1);
+  t = feed(st, Array(30).fill(wheel(2)), t);
+  assert.equal(st.output(t).steer, 0, 'dead zone');
+});
+
+test('calibration takes the median neutral angle over about one second', () => {
+  const st = new HandSteering();
+  st.startCalibration(0);
+  const frames = [];
+  for (let i = 0; i < 40; i++) frames.push(wheel(10 + (i === 5 ? 40 : 0))); // one outlier
+  const t = feed(st, frames);
+  assert.ok(st.calibrated);
+  assert.equal(st.output(t).steer, 0, 'held 10 degrees is the new straight ahead');
+  const t2 = feed(st, Array(30).fill(wheel(30)), t);
+  assert.ok(st.output(t2).steer > 0.3);
+});
+
+test('both fists brake (and allow reverse); a pinch uses the item', () => {
+  const st = new HandSteering();
+  let t = feed(st, Array(5).fill(wheel(0, { pose: 'fist' })));
+  let o = st.output(t);
+  assert.equal(o.brake, 1);
+  assert.equal(o.throttle, 0);
+  assert.equal(o.allowReverse, true);
+  t = feed(st, Array(5).fill(wheel(0, { pose: 'pinch' })), t);
+  o = st.output(t);
+  assert.equal(o.action, true);
+  assert.equal(o.brake, 0);
+});
+
+test('lost hands: hold 150 ms, then ease to centre and coast, auto-brake after 2 s', () => {
+  const st = new HandSteering();
+  const t = feed(st, Array(30).fill(wheel(40)));
+  const last = t - 33;
+  assert.ok(st.output(last + 100).tracked);
+  assert.ok(st.output(last + 100).steer > 0.5);
+  const mid = st.output(last + 700);
+  assert.equal(mid.tracked, false);
+  assert.ok(mid.steer < 0.2 && mid.throttle === 0 && mid.brake === 0);
+  const long = st.output(last + 2500);
+  assert.equal(long.lostLong, true);
+  assert.equal(long.brake, 1);
+  assert.equal(long.allowReverse, false);
+  // never tracked at all: safe neutral output
+  const fresh = new HandSteering().output(1000);
+  assert.equal(fresh.tracked, false);
+  assert.equal(fresh.steer, 0);
+});
+
+test('one hand missing in two-hand mode is treated as lost; garbage landmarks never produce NaN', () => {
+  const st = new HandSteering();
+  let t = feed(st, Array(10).fill(wheel(0)));
+  t = feed(st, Array(30).fill([wheel(30)[0]]), t);
+  assert.equal(st.output(t).tracked, false);
+  const bad = [{ landmarks: Array(21).fill({ x: NaN, y: 0.5 }), score: 1 }, { landmarks: [], score: 1 }];
+  t = feed(st, Array(10).fill(bad), t);
+  const o = st.output(t);
+  for (const v of [o.steer, o.throttle, o.brake]) assert.ok(Number.isFinite(v));
+});
+
+test('one-hand mode: knuckle tilt steers; side filter picks the right half of the image', () => {
+  const st = new HandSteering({ scheme: 'one', side: 'right' });
+  st.startCalibration(0);
+  let t = feed(st, Array(40).fill([hand(0.25, 0.5), hand(0.75, 0.5)]));
+  t = feed(st, Array(30).fill([hand(0.25, 0.5, { roll: -0.6 }), hand(0.75, 0.5, { roll: 0.4 })]), t);
+  const o = st.output(t);
+  assert.ok(o.steer > 0.4, `steer ${o.steer}`);
+  // same gestures as the wheel: pinch = item, fist = brake (and reverse when held)
+  const pinch = feed(st, Array(5).fill([hand(0.75, 0.5, { pose: 'pinch' })]), t);
+  const p = st.output(pinch);
+  assert.equal(p.action, true);
+  assert.equal(p.brake, 0);
+  const fist = feed(st, Array(5).fill([hand(0.75, 0.5, { pose: 'fist' })]), pinch);
+  const f = st.output(fist);
+  assert.equal(f.brake, 1);
+  assert.equal(f.allowReverse, true);
+});
+
+test('calibration ends on a slow tracker (few frames) and is cancelled when no hands come', () => {
+  const slow = new HandSteering();
+  slow.startCalibration(0);
+  slow.update(wheel(12), 400, ASPECT); // about 2 frames a second, as seen in headless Chrome
+  slow.update(wheel(12), 900, ASPECT);
+  assert.ok(slow.calibrating, 'two samples are not enough after 1 s');
+  slow.output(3100);
+  assert.ok(!slow.calibrating && slow.calibrated, 'after 3 s any samples are used');
+  const none = new HandSteering();
+  none.startCalibration(0);
+  none.output(3100);
+  assert.ok(!none.calibrating && !none.calibrated, 'no hands: calibration cancelled, not stuck');
+});
+
+test('push throttle works before calibration; pinch throttle uses items automatically; resets are automatic', () => {
+  const push = new HandSteering({ throttle: 'push' });
+  let t = feed(push, Array(10).fill(wheel(0)));
+  assert.equal(push.output(t).throttle, 0, 'first distance seen = neutral');
+  t = feed(push, Array(30).fill(wheel(0, { size: 0.15 })), t);
+  assert.ok(push.output(t).throttle > 0.5, 'hands closer to the camera accelerate');
+  const pinch = new HandSteering({ throttle: 'pinch' });
+  const o = pinch.output(feed(pinch, Array(5).fill(wheel(0))));
+  assert.equal(o.autoItem, true);
+  assert.equal(o.autoRespawn, true);
+  assert.equal(new HandSteering().output(0).autoItem, false);
+});
+
+test('One Euro filter smooths jitter but follows real movement', () => {
+  const f = new OneEuroFilter({ minCutoff: 1, beta: 0.5 });
+  let maxDev = 0;
+  for (let i = 0; i < 100; i++) {
+    const v = f.filter(10 + (i % 2 ? 0.5 : -0.5), i / 30);
+    if (i > 20) maxDev = Math.max(maxDev, Math.abs(v - 10));
+  }
+  assert.ok(maxDev < 0.3, `jitter reduced to ${maxDev}`);
+  let v = 0;
+  for (let i = 0; i < 30; i++) v = f.filter(50, (100 + i) / 30);
+  assert.ok(v > 45, 'converges after a jump');
+});
