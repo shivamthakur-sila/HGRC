@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { HandSteering } from '../src/input/hands/handSteering.js';
 import { OneEuroFilter } from '../src/input/hands/oneEuro.js';
 import { curl, pinchRatio, palmCenter } from '../src/input/hands/handGeometry.js';
+import { handChecklist } from '../src/input/hands/checklist.js';
 
 // Synthetic hand: 21 landmarks in normalised image coordinates. `pose` = 'open' | 'fist' | 'pinch'.
 function hand(cx, cy, { size = 0.12, roll = 0, pose = 'open', flip = false } = {}) {
@@ -219,4 +220,13 @@ test('One Euro filter smooths jitter but follows real movement', () => {
   let v = 0;
   for (let i = 0; i < 30; i++) v = f.filter(50, (100 + i) / 30);
   assert.ok(v > 45, 'converges after a jump');
+});
+
+test('hand check list: seen, level and ready follow the hands; calibrating blocks ready', () => {
+  assert.deepEqual(handChecklist([], { calibrating: false, calibrated: false }), { seen: false, level: false, calibrated: false, ready: false });
+  assert.deepEqual(handChecklist([{ tracked: true, steer: 0.5 }], { calibrating: false, calibrated: false }), { seen: true, level: false, calibrated: false, ready: false });
+  assert.deepEqual(handChecklist([{ tracked: true, steer: 0.1 }, { tracked: true, steer: -0.2 }], { calibrating: false, calibrated: false }), { seen: true, level: true, calibrated: false, ready: true });
+  assert.equal(handChecklist([{ tracked: true, steer: 0 }, { tracked: false, steer: 0 }], { calibrating: false, calibrated: false }).seen, false);
+  assert.equal(handChecklist([{ tracked: true, steer: 0 }], { calibrating: true, calibrated: false }).ready, false);
+  assert.equal(handChecklist([{ tracked: true, steer: 0 }], { calibrating: false, calibrated: true }).calibrated, true);
 });

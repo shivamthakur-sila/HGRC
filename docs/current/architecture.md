@@ -50,14 +50,14 @@ Details by area: [controls.md](controls.md), [ai.md](ai.md), [maps-and-editor.md
 
 ## 2. Directory layout
 
-Line counts are from `wc -l` on 2026-12-23. `src/` holds 39 modules and 7,151 lines. `[CODE]`
+Line counts are from `wc -l` on 2026-12-27 (during the D-009 visual overhaul). `src/` holds 43 modules and 7,407 lines. `[CODE]`
 
 | Path | Lines | Role |
 |---|---|---|
-| [index.html](../../index.html) | 177 | Game page: every screen is a `<section>`; CSP; loads `src/game/app.js` |
+| [index.html](../../index.html) | 219 | Game page: every screen is a `<section>`; CSP; loads `src/game/app.js` |
 | [editor.html](../../editor.html) | 82 | Map editor page; CSP; loads `src/editor/editor.js` |
 | [package.json](../../package.json) | 22 | npm scripts, two pinned devDependencies, Node ≥ 22 |
-| [styles/app.css](../../styles/app.css), [styles/editor.css](../../styles/editor.css) | 107, 20 | Styles |
+| [styles/app.css](../../styles/app.css), [styles/editor.css](../../styles/editor.css) | 267, 20 | Styles |
 | **src/core/** | | |
 | [math.js](../../src/core/math.js) | 132 | Vector and geometry helpers, the guarded `getIntersection` |
 | [rng.js](../../src/core/rng.js) | 30 | Seeded random numbers (mulberry32) and a string hash |
@@ -73,6 +73,7 @@ Line counts are from `wc -l` on 2026-12-23. `src/` holds 39 modules and 7,151 li
 | **src/maps/** | | |
 | [format.js](../../src/maps/format.js) | 174 | Map format v1: validate, parse, load, serialise |
 | [track.js](../../src/maps/track.js) | 351 | Race route, walls, start grid, progress along the route, racing line |
+| [outline.js](../../src/maps/outline.js) | 28 | A track's outline as 48 points in a 100 × 100 box, for the map cards (D-009) |
 | **src/sim/** | | |
 | [car.js](../../src/sim/car.js) | 243 | Car physics and car/wall and car/car collisions |
 | [race.js](../../src/sim/race.js) | 378 | Race rules: countdown, laps, places, finish, respawn, items, snapshots |
@@ -89,30 +90,32 @@ Line counts are from `wc -l` on 2026-12-23. `src/` holds 39 modules and 7,151 li
 | [hands/handInput.js](../../src/input/hands/handInput.js) | 91 | Input adapter and the hand preview drawing |
 | [hands/oneEuro.js](../../src/input/hands/oneEuro.js) | 38 | One Euro smoothing filter |
 | [hands/handLog.js](../../src/input/hands/handLog.js) | 83 | Debug only: with `?handlog` in the address, records the hand points to a JSON download ([controls.md §6.13](controls.md#613-recording-hand-data-for-debugging)) |
+| [hands/checklist.js](../../src/input/hands/checklist.js) | 14 | The hand check's self-ticking list: seen, level, calibrated (D-009, KI-50) |
 | **src/render/, src/audio/, src/ui/** | | |
 | [view2d.js](../../src/render/view2d.js) | 362 | Canvas 2D top-down view, the minimap, the fallback when WebGL is missing |
 | [view3d.js](../../src/render/view3d.js) | 599 | three.js view: chase camera, quality levels, split-screen viewports, mirror AR |
 | [sound.js](../../src/audio/sound.js) | 166 | Synthesised Web Audio sound |
-| [hud.js](../../src/ui/hud.js) | 139 | DOM heads-up display per player view |
+| [hud.js](../../src/ui/hud.js) | 156 | DOM heads-up display per player view |
+| [mapCard.js](../../src/ui/mapCard.js) | 10 | Draws a map card's outline as an SVG path (numbers only) |
 | **src/game/** | | |
-| [app.js](../../src/game/app.js) | 818 | Screens, race set-up, inputs, hand check, results, settings, online lobby |
+| [app.js](../../src/game/app.js) | 903 | Screens, race set-up, inputs, hand check, results, settings, online lobby |
 | [session.js](../../src/game/session.js) | 329 | One running race: the loop, rendering, and the host and client roles |
-| [storage.js](../../src/game/storage.js) | 78 | localStorage: settings, custom maps, ghosts |
+| [storage.js](../../src/game/storage.js) | 81 | localStorage: settings, custom maps, ghosts |
 | [ghost.js](../../src/game/ghost.js) | 40 | Time-trial ghost recording and playback |
 | [ticker.js](../../src/game/ticker.js) | 24 | Worker timer that keeps a hidden host tab simulating |
 | **src/net/** | | |
 | [online.js](../../src/net/online.js) | 245 | Host and client protocol, input encoding |
-| [peer.js](../../src/net/peer.js) | 170 | One WebRTC link with two data channels; STUN/TURN list parsing |
+| [peer.js](../../src/net/peer.js) | 177 | One WebRTC link with two data channels; STUN/TURN list parsing |
 | [signaling.js](../../src/net/signaling.js) | 74 | Client for the server's room API (HTTP long polling) |
 | **src/editor/** | | |
 | [editor.js](../../src/editor/editor.js) | 706 | Map editor |
 | **server/, scripts/, tests/** | | |
 | [server/server.mjs](../../server/server.mjs) | 373 | Static files and the room-code signalling API |
 | [scripts/vendor.mjs](../../scripts/vendor.mjs) | 72 | Copies the libraries and downloads the checked model (section 10) |
-| [scripts/build-maps.mjs](../../scripts/build-maps.mjs) | 307 | Builds `maps/`: converts classic saves, generates the synthetic circuits |
-| [scripts/smoke.mjs](../../scripts/smoke.mjs) | 760 | Browser smoke test (section 11) |
+| [scripts/build-maps.mjs](../../scripts/build-maps.mjs) | 309 | Builds `maps/`: converts classic saves, generates the synthetic circuits |
+| [scripts/smoke.mjs](../../scripts/smoke.mjs) | 893 | Browser smoke test (section 11) |
 | [scripts/check-links.mjs](../../scripts/check-links.mjs) | 95 | `npm run docs:check`: checks that linked files exist, heading anchors match, and `#Lx-Ly` ranges are within the file, in README.md and `docs/` |
-| `tests/*.test.mjs` | 720 | Five unit-test files (section 11) |
+| `tests/*.test.mjs` | 827 | Six unit-test files (section 11) |
 | [maps/](../../maps/index.json) | | Six maps, one JSON line each, and `index.json` (82 lines) |
 | `vendor/` | | Generated by `npm run vendor`; git-ignored |
 | [classic/](../../classic/index.html) | | The old app |
@@ -384,22 +387,25 @@ npm scripts: `start` (server), `test`, `vendor`, `maps` (rebuild `maps/`), `smok
 
 ## 11. Tests
 
-`npm test` runs `node --test "tests/**/*.test.mjs"`: five files, 43 tests. `[CODE]` All 43 passed on 2026-12-26. `[RUNTIME]`
+`npm test` runs `node --test "tests/**/*.test.mjs"`: six files, 51 tests. `[CODE]` All 51 passed on 2026-12-27. `[RUNTIME]`
 
 | File | Tests | Covers |
 |---|---|---|
 | [geometry.test.mjs](../../tests/geometry.test.mjs) | 7 | Segment intersection and parallel segments, degenerate input, polygon point test and union, shortest path with one-way roads and unreachable targets, graph JSON and classic import, splitting a road, seeded RNG |
-| [hands.test.mjs](../../tests/hands.test.mjs) | 11 | Synthetic hands: geometry helpers, two-hand wheel angle and full lock, equal left and right turns for every scheme (wheel with open hands or fists; one hand on either side, palm or back), calibration, fists and pinch, lost-hands fail-safes, bad landmarks never give NaN, one-hand mode and side filter, calibration on a slow tracker, push and pinch throttle with automatic items and resets, One Euro filter |
-| [maps.test.mjs](../../tests/maps.test.mjs) | 6 | Every bundled map validates and builds a track, hostile map files are rejected, unreachable waypoints give a readable error, start grid and progress, serialise round trip, OSM one-way tags |
+| [hands.test.mjs](../../tests/hands.test.mjs) | 12 | Synthetic hands: geometry helpers, two-hand wheel angle and full lock, equal left and right turns for every scheme (wheel with open hands or fists; one hand on either side, palm or back), calibration, fists and pinch, lost-hands fail-safes, bad landmarks never give NaN, one-hand mode and side filter, calibration on a slow tracker, push and pinch throttle with automatic items and resets, One Euro filter, the hand check list |
+| [maps.test.mjs](../../tests/maps.test.mjs) | 8 | Every bundled map validates and builds a track, hostile map files are rejected, unreachable waypoints give a readable error, start grid and progress, serialise round trip, OSM one-way tags, the widened roads of D-009, no building standing on a road |
 | [server.test.mjs](../../tests/server.test.mjs) | 6 | MIME types and refusal of private files and traversal, room create/join/relay/poll/leave, the four-player limit, network input encoding (clamping, the `autoItem`/`autoRespawn` flags), ICE URL filter and TURN logins, hardening (malformed targets, non-JSON posts, guest-to-guest relay, framing headers, 304 revalidation) |
-| [sim.test.mjs](../../tests/sim.test.mjs) | 13 | Car speed, braking and reverse; steering direction; walls; car contacts; item odds; determinism; AI finishes every circuit (serpentine included) and hard beats easy; race order and results; countdown 3-2-1-GO and no reversing after the finish; automatic reset and item use for hand players; snapshot round trip; classic network activation; ghost playback |
+| [sim.test.mjs](../../tests/sim.test.mjs) | 14 | Car speed, braking and reverse; steering direction; walls; car contacts; item odds; determinism; AI finishes every circuit (serpentine included) and both sprints and hard beats easy; race order and results; countdown 3-2-1-GO and no reversing after the finish; automatic reset and item use for hand players; snapshot round trip; classic network activation; ghost playback |
+| [ui.test.mjs](../../tests/ui.test.mjs) | 4 | Track outlines for the map cards (box, aspect, every bundled map has one), the SVG drawn from an outline (closed or open, numbers only, empty) |
 
-Not covered by unit tests: `app.js`, `session.js`, the renderers, the HUD, sound, the DOM input classes, `peer.js` apart from its ICE list parser, and most of `online.js`. Only the smoke test exercises them. `[CODE]`
+Not covered by unit tests: `app.js`, `session.js`, the renderers, the HUD (its layout is checked by a smoke case), sound, the DOM input classes, `peer.js` apart from its ICE list parser, and most of `online.js`. Only the smoke test exercises them. `[CODE]`
 
-**Smoke test** ([scripts/smoke.mjs](../../scripts/smoke.mjs)). It starts the server on `127.0.0.1:8765` and headless Chrome with remote debugging on port 9455, using Chrome's fake camera and SwiftShader software WebGL. It drives the pages over the Chrome DevTools Protocol with Node's built-in WebSocket, so no browser driver is installed. It runs seventeen cases, records console errors, exceptions and any request to another host, and writes `.smoke/report.json` and screenshots. With `--evidence` it also copies them into `docs/evidence/` and `docs/screenshots/`, named with the local calendar date ([smoke.mjs:18-19](../../scripts/smoke.mjs#L18-L19)). The online case closes its windows when it is done, so later cases don't share the software GPU with a running race ([smoke.mjs:659-661](../../scripts/smoke.mjs#L659-L661)). `[CODE]`
+**Smoke test** ([scripts/smoke.mjs](../../scripts/smoke.mjs)). It starts the server on `127.0.0.1:8765` and headless Chrome with remote debugging on port 9455, using Chrome's fake camera and SwiftShader software WebGL. It drives the pages over the Chrome DevTools Protocol with Node's built-in WebSocket, so no browser driver is installed. It runs 22 cases (seventeen until 2026-12-26), records console errors, exceptions and any request to another host, and writes `.smoke/report.json` and screenshots. With `--evidence` it also copies them into `docs/evidence/` and `docs/screenshots/`, named with the local calendar date ([smoke.mjs:18-19](../../scripts/smoke.mjs#L18-L19)). The online case closes its windows when it is done, so later cases don't share the software GPU with a running race ([smoke.mjs:659-661](../../scripts/smoke.mjs#L659-L661)). `[CODE]`
 
 On 2026-12-23 it passed: menu; 2D race with keyboard; pause and results; 3D race on city-circuit (about 175 draw calls and 132k triangles under SwiftShader); hand tracking under the CSP; mirror AR with the hands-lost pause; time-trial ghost saved and replayed; split screen; online host and guest in two windows on one machine; editor draw, route, save and test drive; classic pages without exceptions. `[RUNTIME]` In two later smoke runs, the hand tracker's one-time switch from the GPU to the CPU delegate was seen happening. `[RUNTIME]` The tracker switches once when frames 6 to 20 on the GPU average more than 120 ms ([handTracker.js:124-127](../../src/input/hands/handTracker.js#L124-L127), [handTracker.js:139-151](../../src/input/hands/handTracker.js#L139-L151)). `[CODE]` The fake camera shows a test pattern, not hands, so the smoke test doesn't test tracking quality.
 
 On 2026-12-26 it passed 17 of 17 ([evidence](../evidence/2026-12-26-smoke.json)): the eleven cases above, a mode chosen before the map list has arrived, and five control cases (keyboard, split-screen keys, gamepad, touch buttons, tilt) that check the steering direction and the other actions on the simulated car ([controls.md §10](controls.md#10-what-the-tests-cover)). `[RUNTIME]` The gamepad and the tilt sensor are simulated inside the page, so real devices are still untested.
+
+Added on 2026-12-27 for the visual overhaul (D-009): every screen fits 1280×720, nothing overflows sideways on phones, keyboard focus reaches every menu button, the set-up map cards (with an old custom map), and the race HUD staying off the road; the results case also checks the podium and the Change map button. Results: [../running-and-testing.md §4c](../running-and-testing.md#4c-what-was-verified-on-2026-12-27-visual-overhaul-d-009).
 
 How to run the tests and what they can't show: [../running-and-testing.md](../running-and-testing.md).

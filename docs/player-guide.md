@@ -31,10 +31,14 @@ Pick one from the main menu.
 2. **Map:** pick one of the tracks, or load a map file someone sent you.
 3. **Race:** set the number of laps, the opponents and their level. "Pickups" turns the items on or off (section 6).
 4. **Players:** choose each player's controls.
-5. **Graphics:** "3D" looks better; "2D top-down" is lighter for older computers. Lower the **Quality** if the game stutters.
+5. **Graphics** (open the fold at the bottom of the options): "3D" looks better; "2D top-down" is lighter for older computers. Lower the **Quality** if the game stutters. **Auto** is the default; for now it works like Medium. **Sky** and **Speed effects** are being built and don't change the picture yet.
 6. Press **Start**. If you chose hand steering, the hand check comes next (section 4).
 
 The race starts after a 3-2-1 countdown. Finish all the laps, or reach the end of a sprint, before the others.
+
+**During the race:** your place, lap and time are at the top left (your best lap appears under the time once you have one), the track map is at the top right, your speed is at the bottom right and your item at the bottom left.
+
+**After the race:** the results show the top three on a podium next to the full table. **Race again** uses the same map and settings, **Change map** goes back to the race set-up, **Menu** returns to the main menu. (Online races have no Change map: the host picks the next map in the lobby.)
 
 **Pause:** press **Esc** or **P**, or the **II** button at the top. From the pause screen you can resume, restart or quit. Online races can't be paused: there the **II** button opens a menu for leaving while the race goes on.
 
@@ -43,23 +47,23 @@ The race starts after a 3-2-1 countdown. Finish all the laps, or reach the end o
 ## 4. Steering with your hands
 
 ### Two-hand wheel (the default)
-- Hold both hands up in front of the camera, **as if holding a steering wheel**.
-- **Turn the wheel** to steer: raise one hand and lower the other.
+- Hold both hands up in front of the camera, **open**, as if resting them on a steering wheel. Don't grip: a fist means brake.
+- **Turn them together** to steer: raise one hand and lower the other.
 - The car **accelerates by itself**.
 - **Make two fists** to brake. Keep them closed to reverse when you've stopped.
 - **Pinch** your thumb and index finger together to use an item.
 
 ### One hand
 Choose "Hand: one hand" in the player's controls.
-- Hold one hand up with the knuckles facing the camera, and **tilt it** to steer.
+- Hold one hand up, **open**, with your palm or the back of your hand to the camera, and **tilt it** to steer.
 - The gestures are the same as with two hands: a **fist** brakes (keep it closed to reverse), a **pinch** uses an item.
 
 For split screen with two people using hands, the game gives each player half of the camera picture: player 1 on the left, player 2 on the right.
 
 ### The hand check before the race
-The check screen shows the camera picture with your tracked hands drawn on it, and a bar that shows your steering.
-1. Hold your hands level, the way you'll hold them at the start.
-2. When the message says "Tracking", press **Calibrate and race** and hold still for a second. This sets "straight ahead" to your natural hand position.
+The check screen shows the camera picture with your tracked hands drawn on it, a bar that shows your steering, and a list that ticks itself.
+1. Hold your hands up, open and level, the way you'll hold them at the start. "Both hands seen" and "Hands level" tick.
+2. Press **Calibrate and race** (it works once both are ticked) and hold still for a second. This sets "straight ahead" to your natural hand position; "calibrated" ticks and the race starts.
 3. No camera, or tracking won't work? Press **Use keyboard instead**.
 
 ### If the game loses your hands
@@ -72,7 +76,7 @@ The check screen shows the camera picture with your tracked hands drawn on it, a
 - Light your hands from the front, not from behind.
 - Keep both hands in the picture; the left and right edges of the camera are easy to drift out of.
 
-### Hand settings (Settings screen)
+### Hand settings (Settings screen, right column)
 | Setting | What it does |
 |---|---|
 | Steering at full lock | How far you turn the wheel for full steering (20–70°, default 45°). Smaller means more sensitive. |

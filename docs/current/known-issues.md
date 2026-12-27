@@ -31,7 +31,6 @@
 | KI-47 | **Before any public release:** HGRC has no `LICENSE`; the classic course code's licence (and so that of the ported `src/` files) is unchecked; the hand model is probably Apache-2.0, but that comes from a third-party copy and is not confirmed from Google's own model card. | [../provenance.md](../provenance.md#6-to-do-before-any-public-release-proposed) | High for release, none for local use |
 | KI-48 | Two OpenStreetMap imports saved without renaming both get the id `osm-map`, so the second replaces the first in "my maps". | `[INFERRED]` from [editor.js](../../src/editor/editor.js) and [storage.js](../../src/game/storage.js); not tried | Low |
 | KI-49 | A TURN password entered in Settings is stored in plain text in the browser's localStorage and shown in the Settings field. | `[CODE]` [storage.js](../../src/game/storage.js), [index.html](../../index.html) | Low (TURN not set up by default) |
-| KI-50 | The hand check asks the player to hold their hands "as if holding a steering wheel". Gripping an imaginary wheel naturally makes fists, and two fists brake, then reverse (and while reversing, the car's nose turns the opposite way to the wheel). A player who grips may find the car won't go. | `[INFERRED]` from [index.html:79](../../index.html#L79), the help text and [§6.6 of controls.md](controls.md#66-gestures); not yet seen with a person. It may explain the owner's report in KI-28, but there is no evidence of that. | Medium |
 
 ## 2. Not verified (no evidence either way)
 
@@ -72,6 +71,12 @@ Evidence: the smoke test named below failed before the fix with this error and p
 | Area | What was wrong | Fix |
 |---|---|---|
 | Menu | Choosing a mode in the first moment after the page opened, before `maps/index.json` had arrived, threw `TypeError: state.builtin is not iterable`, and the set-up screen didn't open | The bundled list starts empty, and the saved map choice is kept until it arrives; the map list and the laps choice are drawn again when it comes ([app.js:80-100](../../src/game/app.js#L80-L100)). Smoke test "menu: choosing a mode before the map list has arrived works", with the network slowed by 1.5 s |
+
+## 3c. Found and fixed on 2026-12-27
+
+| Issue | What was wrong | Fix |
+|---|---|---|
+| KI-50 hand-check wording | The hand check asked for hands "as if holding a steering wheel". Gripping an imaginary wheel makes fists, and two fists brake, then reverse, so a player who grips may find the car won't go. `[INFERRED]`, never seen with a person. | The check screen, the help and the online notice now say "open", "as if resting them on a steering wheel", and "Make two fists only when you want to brake". A checklist ticks "Both hands seen", "Hands level" and "calibrated"; "Calibrate and race" needs the first two ([controls.md §6.8](controls.md#68-calibration-and-the-hand-steering-check-screen)). Unit test "hand check list: seen, level and ready follow the hands; calibrating blocks ready"; screenshot [../evidence/2026-12-27-screens/calib.png](../evidence/2026-12-27-screens/calib.png). Whether it helps a real player is not yet tried. |
 
 ## 4. Classic issues in the new app
 

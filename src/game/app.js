@@ -1,6 +1,8 @@
 // Menu, race set-up, hand calibration, results and settings for index.html.
 import { loadMap, parseMapText } from '../maps/format.js';
 import { Track } from '../maps/track.js';
+import { trackOutline } from '../maps/outline.js';
+import { outlineSvg } from '../ui/mapCard.js';
 import { Race } from '../sim/race.js';
 import { AIDriver } from '../ai/driver.js';
 import { NeuralDriver } from '../ai/neuralDriver.js';
@@ -9,6 +11,7 @@ import { KeyboardInput, keyState } from '../input/keyboard.js';
 import { GamepadInput } from '../input/gamepad.js';
 import { TouchTiltInput, requestMotionPermission } from '../input/touch.js';
 import { HandInput, drawHandPreview } from '../input/hands/handInput.js';
+import { handChecklist } from '../input/hands/checklist.js';
 import { sharedTracker } from '../input/hands/handTracker.js';
 import { Sound } from '../audio/sound.js';
 import { GameSession } from './session.js';
@@ -62,6 +65,8 @@ function show(id) {
   if (id !== 'game') first?.focus({ preventScroll: true });
 }
 
+window.__hgrcShow = show; // test hook: shows a screen without its set-up (scripts/smoke.mjs screen-fit checks)
+
 document.addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]');
   if (go) {
@@ -90,8 +95,26 @@ async function loadMapIndex() {
   fillLaps(); // the set-up screen may already be open
 }
 
+/** Outline and length of a custom map for its card, built once per version of the map. */
+const customShapes = new Map();
+function customShape(d) {
+  const key = d.id + '|' + JSON.stringify(d.track) + '|' + (d.graph?.points?.length || 0) + '|' + (d.params?.roadWidth || '');
+  let v = customShapes.get(key);
+  if (!v) {
+    try {
+      const l = loadMap(d, { generateDecor: false });
+      const t = new Track(l.graph, l.trackSpec, l.params);
+      v = { outline: trackOutline(t), length: Math.round(t.length) };
+    } catch {
+      v = { outline: [], length: 0 }; // a broken route still gets a (blank) card
+    }
+    customShapes.set(key, v);
+  }
+  return v;
+}
+
 function refreshMaps() {
-  const custom = listCustomMaps().map((d) => ({ id: d.id, name: d.meta.name, description: d.meta.description || 'Custom map', type: d.track.type, laps: d.track.laps || 1, custom: true, data: d, attribution: d.meta.attribution || '' }));
+  const custom = listCustomMaps().map((d) => ({ id: d.id, name: d.meta.name, description: d.meta.description || 'Custom map', type: d.track.type, laps: d.track.laps || 1, custom: true, data: d, attribution: d.meta.attribution || '', ...customShape(d) }));
   // a mode can be chosen before the bundled maps arrive: list the custom ones until then (the
   // list is drawn again when they come) and keep the saved choice
   state.maps = [...(state.builtin || []), ...custom];
@@ -109,12 +132,19 @@ function renderMapList() {
     b.setAttribute('role', 'radio');
     b.setAttribute('aria-checked', String(m.id === state.settings.mapId));
     b.dataset.id = m.id;
-    const kind = m.type === 'circuit' ? `circuit, ${m.laps} laps` : 'sprint';
-    const len = m.length ? `, ${(m.length / 10000).toFixed(1)} km` : '';
-    b.innerHTML = `<b></b><small></small>${m.attribution ? '<small class="attr"></small>' : ''}`;
-    b.querySelector('b').textContent = m.name + (m.custom ? ' (my map)' : '');
-    b.querySelector('small').textContent = `${kind}${len}. ${m.description || ''}`;
+    const kind = m.type === 'circuit' ? `circuit · ${m.laps} laps` : 'sprint';
+    const len = m.length ? ` · ${(m.length / 10000).toFixed(1)} km` : '';
+    b.innerHTML = `${outlineSvg(m.outline, m.type === 'circuit')}<span class="map-text"><b></b><small class="map-meta"></small><small class="map-desc"></small>${m.attribution ? '<small class="attr"></small>' : ''}</span>${m.difficulty ? '<span class="chip"></span>' : ''}`;
+    b.querySelector('b').textContent = m.name + (m.custom ? ' · Custom' : '');
+    b.querySelector('.map-meta').textContent = kind + len;
+    b.querySelector('.map-desc').textContent = m.description || '';
+    b.title = [m.description, m.attribution].filter(Boolean).join('\n');
     if (m.attribution) b.querySelector('.attr').textContent = m.attribution;
+    if (m.difficulty) {
+      const chip = b.querySelector('.chip');
+      chip.textContent = m.difficulty;
+      chip.dataset.level = m.difficulty;
+    }
     b.addEventListener('click', () => {
       if (state.mode === 'online' && state.client) return;
       state.settings.mapId = m.id;
@@ -191,6 +221,8 @@ function openSetup(mode) {
   $('opt-items').checked = s.items;
   $('opt-renderer').value = s.renderer;
   $('opt-quality').value = s.quality;
+  $('opt-sky').value = s.sky || 'day';
+  $('opt-speedfx').value = s.speedFx || (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : 'on');
   $('opt-ar').checked = s.ar;
   for (const id of ['row-ai', 'row-diff', 'row-classic', 'row-items']) $(id).hidden = mode === 'trial';
   $('row-ar').hidden = mode === 'split';
@@ -230,6 +262,8 @@ function readSetup() {
   s.items = $('opt-items').checked;
   s.renderer = $('opt-renderer').value;
   s.quality = $('opt-quality').value;
+  s.sky = $('opt-sky').value;
+  s.speedFx = $('opt-speedfx').value;
   s.ar = $('opt-ar').checked;
   const m = currentMap();
   s.laps = m?.type === 'circuit' ? Number($('opt-laps').value) || m.laps : 0;
@@ -315,7 +349,17 @@ async function prepareInputs(controls, { screen, then }) {
   go.disabled = true;
   let stop = false;
   let calibrating = false;
+  let calibrated = false;
   const handInputs = inputs.filter((i) => i.kind === 'hands');
+  // the checklist and wording follow the scheme: one hand (tilt the knuckles) or the two-hand wheel
+  const oneHand = handInputs.length === 1 && handInputs[0].steering.opts.scheme === 'one';
+  $('calib-text').textContent = oneHand
+    ? 'Hold one hand up, open, with your palm or the back of your hand to the camera. Tilt it to steer. Make a fist only when you want to brake.'
+    : 'Hold both hands up, open, as if resting them on a steering wheel. Turn them together to steer. Make two fists only when you want to brake.';
+  const list = $('calib-list');
+  list.querySelector('[data-check=seen]').textContent = oneHand ? 'Your hand seen' : 'Both hands seen';
+  list.querySelector('[data-check=level]').textContent = oneHand ? 'Hand level' : 'Hands level';
+  for (const li of list.children) li.classList.remove('done');
   const cleanup = () => {
     stop = true;
   };
@@ -341,8 +385,12 @@ async function prepareInputs(controls, { screen, then }) {
     const wait = () => {
       if (stop) return;
       if (handInputs.some((hi) => hi.steering.calibrating) && performance.now() - t < 3500) return void setTimeout(wait, 50);
-      cleanup();
-      then();
+      calibrated = true; // tick the last item, then go
+      list.querySelector('[data-check=calibrated]').classList.add('done');
+      setTimeout(() => {
+        cleanup();
+        then();
+      }, 350);
     };
     setTimeout(wait, 1000);
   };
@@ -370,9 +418,11 @@ async function prepareInputs(controls, { screen, then }) {
     const bar = $('calib-steer');
     bar.style.left = steer < 0 ? 50 + steer * 50 + '%' : '50%';
     bar.style.width = Math.abs(steer) * 50 + '%';
+    const check = handChecklist(outs, { calibrating, calibrated });
+    for (const li of list.children) li.classList.toggle('done', !!check[li.dataset.check]);
     if (calibrating) return;
-    const ok = outs.every((o) => o.tracked);
-    go.disabled = !ok;
+    const ok = check.seen;
+    go.disabled = !check.ready;
     const need = handInputs.map((i) => (i.steering.opts.scheme === 'one' ? `one hand on the ${i.steering.opts.side === 'any' ? 'camera' : i.steering.opts.side + ' side'}` : 'both hands')).join(' and ');
     status.textContent = ok
       ? `Tracking: ${outs.map((o) => o.quality).join(', ')} · ${tracker.stats.fps} fps · ${tracker.delegate}. Hold your hands level and press "Calibrate and race".`
@@ -475,7 +525,7 @@ function calibrateDuringCountdown() {
   const hands = state.session.players.filter((p) => p.input.kind === 'hands');
   if (!hands.length) return;
   for (const p of hands) p.input.calibrate();
-  notice('Hold your hands level, like a wheel: calibrating during the countdown.');
+  notice('Hold your hands up, open and level: calibrating during the countdown.');
 }
 
 function notice(text) {
@@ -510,6 +560,7 @@ function endRace(results, session, o) {
     });
     tb.appendChild(tr);
   }
+  fillPodium(results, mine);
   let note = '';
   if (o.record) {
     const g = session.ghostResult();
@@ -523,6 +574,7 @@ function endRace(results, session, o) {
   if (o.role === 'client') note = 'Waiting for the host to start the next race.';
   $('results-note').textContent = note;
   $('btn-again').hidden = o.role === 'client';
+  $('btn-change').hidden = o.role !== 'local'; // online: the host picks the map in the lobby
   $('btn-again').textContent = o.role === 'host' ? 'Back to the lobby' : 'Race again';
   session.stop();
   state.session = null;
@@ -545,6 +597,39 @@ $('btn-again').addEventListener('click', async () => {
     show('setup');
   }
 });
+/** The top three finishers as podium steps, shown 2, 1, 3 (the winner in the middle, tallest). */
+function fillPodium(results, mine) {
+  const podium = $('podium');
+  podium.textContent = '';
+  for (const place of [2, 1, 3]) {
+    const r = results.find((x) => x.finished && x.place === place);
+    if (!r) continue;
+    const step = document.createElement('div');
+    step.className = 'podium-step' + (mine.has(r.id) ? ' me' : '');
+    step.dataset.place = String(place);
+    const sw = document.createElement('span');
+    sw.className = 'swatch';
+    sw.style.background = r.color;
+    const name = document.createElement('b');
+    name.className = 'podium-name';
+    name.textContent = r.name;
+    const time = document.createElement('span');
+    time.className = 'podium-time';
+    time.textContent = formatTime(r.time);
+    const block = document.createElement('div');
+    block.className = 'podium-block';
+    block.textContent = ordinal(place);
+    step.append(sw, name, time, block);
+    podium.appendChild(step);
+  }
+  podium.hidden = !podium.children.length;
+}
+
+$('btn-change').addEventListener('click', () => {
+  releaseCamera(); // the hand check opens it again for the next race
+  openSetup(state.mode);
+});
+
 $('btn-menu').addEventListener('click', () => {
   leaveOnline();
   releaseCamera();

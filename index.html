@@ -14,14 +14,17 @@
 <div id="app">
 
   <section id="screen-menu" class="screen active" aria-labelledby="title">
-    <div class="menu-card">
-      <h1 id="title">HGRC</h1>
+    <div class="menu-bg" id="menu-bg" aria-hidden="true"><canvas id="menu-scene"></canvas></div>
+    <div class="menu-main">
+      <div class="menu-title"><h1 id="title">HGRC</h1><span class="stripes" aria-hidden="true"></span></div>
       <p class="tagline">Racing you steer with your bare hands, the keyboard, a gamepad or a phone.</p>
-      <div class="menu-buttons">
-        <button data-mode="ai" class="primary">Race against AI</button>
-        <button data-mode="split">Split screen (2 players)</button>
-        <button data-mode="online">Online with friends</button>
-        <button data-mode="trial">Time trial (ghost)</button>
+      <div class="mode-cards">
+        <button data-mode="ai" class="mode-card primary"><span class="mode-num" aria-hidden="true">01</span><span class="mode-title">Race</span><span class="mode-sub">Against AI cars</span></button>
+        <button data-mode="split" class="mode-card"><span class="mode-num" aria-hidden="true">02</span><span class="mode-title">Split screen</span><span class="mode-sub">Two players, one screen</span></button>
+        <button data-mode="online" class="mode-card"><span class="mode-num" aria-hidden="true">03</span><span class="mode-title">Online</span><span class="mode-sub">Race friends on your network</span></button>
+        <button data-mode="trial" class="mode-card"><span class="mode-num" aria-hidden="true">04</span><span class="mode-title">Time trial</span><span class="mode-sub">Beat your own ghost</span></button>
+      </div>
+      <div class="menu-row">
         <a class="button" href="editor.html">Map editor</a>
         <button data-go="settings">Settings</button>
         <button data-go="help">How to play</button>
@@ -35,25 +38,34 @@
     <div class="panel wide">
       <h2 id="setup-title">Race set-up</h2>
       <div class="setup-grid">
-        <div>
+        <div class="setup-maps">
           <h3>Map</h3>
           <div id="map-list" class="map-list" role="radiogroup" aria-label="Map"></div>
           <label class="file-label">Load a map file (.json)… <input type="file" id="map-file" accept=".json,application/json"></label>
         </div>
-        <div>
+        <div class="setup-options">
           <h3>Race</h3>
-          <label id="row-laps">Laps <select id="opt-laps"></select></label>
-          <label id="row-ai">Opponents <select id="opt-ai"></select></label>
-          <label id="row-diff">AI level
-            <select id="opt-diff"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="mixed">Mixed</option></select></label>
-          <label id="row-classic"><input type="checkbox" id="opt-classic"> Add the classic neural-network car (experimental)</label>
+          <div class="opt-grid">
+            <label id="row-laps">Laps <select id="opt-laps"></select></label>
+            <label id="row-ai">Opponents <select id="opt-ai"></select></label>
+            <label id="row-diff">AI level
+              <select id="opt-diff"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="mixed">Mixed</option></select></label>
+          </div>
           <label id="row-items"><input type="checkbox" id="opt-items"> Pickups (boost, shield, flash)</label>
+          <label id="row-classic"><input type="checkbox" id="opt-classic"> Add the classic neural-network car (experimental)</label>
           <h3>Players</h3>
           <div id="player-rows"></div>
-          <h3>Graphics</h3>
-          <label>View <select id="opt-renderer"><option value="3d">3D</option><option value="2d">2D top-down</option></select></label>
-          <label>Quality <select id="opt-quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
-          <label id="row-ar"><input type="checkbox" id="opt-ar"> Mirror AR: race over your camera image (hands only, 3D)</label>
+          <label id="row-ar"><input type="checkbox" id="opt-ar"> Mirror AR: race over your camera image (hands, 3D)</label>
+          <details id="gfx">
+            <summary>Graphics</summary>
+            <div class="opt-grid">
+              <label>View <select id="opt-renderer"><option value="3d">3D</option><option value="2d">2D top-down</option></select></label>
+              <label>Quality <select id="opt-quality"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+              <label>Sky <select id="opt-sky"><option value="day">Day</option><option value="sunset">Sunset</option></select></label>
+              <label>Speed effects <select id="opt-speedfx"><option value="on">On</option><option value="off">Off</option></select></label>
+            </div>
+            <p id="gfx-note" class="fineprint" hidden></p>
+          </details>
         </div>
       </div>
       <div class="online-box" id="online-box" hidden>
@@ -74,21 +86,32 @@
   </section>
 
   <section id="screen-calib" class="screen" aria-labelledby="calib-title">
-    <div class="panel">
+    <div class="panel wide">
       <h2 id="calib-title">Hand steering check</h2>
-      <p id="calib-text">Hold both hands up in front of the camera, as if holding a steering wheel.</p>
-      <canvas id="calib-canvas" width="640" height="360" aria-label="Camera preview with tracked hands"></canvas>
-      <div class="steer-bar" aria-hidden="true"><div id="calib-steer"></div></div>
-      <p id="calib-status" class="status" role="status">Starting camera…</p>
-      <ul class="tips">
-        <li>Turn the "wheel" to steer. Rest your elbows on the desk to keep your arms from tiring.</li>
-        <li>Make two fists to brake (hold to reverse). Pinch thumb and index finger to use an item.</li>
-        <li>If your hands are lost for 2 seconds, a solo race pauses until they are back.</li>
-      </ul>
-      <div class="actions">
-        <button id="calib-back">Back</button>
-        <button id="calib-keyboard">Use keyboard instead</button>
-        <button id="calib-go" class="primary" disabled>Calibrate and race</button>
+      <div class="calib-grid">
+        <div>
+          <canvas id="calib-canvas" width="640" height="360" aria-label="Camera preview with tracked hands"></canvas>
+          <div class="steer-bar" aria-hidden="true"><div id="calib-steer"></div></div>
+        </div>
+        <div>
+          <p id="calib-text">Hold both hands up, open, as if resting them on a steering wheel. Turn them together to steer. Make two fists only when you want to brake.</p>
+          <ol id="calib-list" class="checklist" aria-live="polite">
+            <li data-check="seen">Both hands seen</li>
+            <li data-check="level">Hands level</li>
+            <li data-check="calibrated">Hold still… calibrated</li>
+          </ol>
+          <p id="calib-status" class="status" role="status">Starting camera…</p>
+          <ul class="tips">
+            <li>Rest your elbows on the desk to keep your arms from tiring.</li>
+            <li>Two fists brake (hold them to reverse). Pinch thumb and index finger to use an item.</li>
+            <li>If your hands are lost for 2 seconds, a solo race pauses until they are back.</li>
+          </ul>
+          <div class="actions">
+            <button id="calib-back">Back</button>
+            <button id="calib-keyboard">Use keyboard instead</button>
+            <button id="calib-go" class="primary" disabled>Calibrate and race</button>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -114,24 +137,39 @@
   </section>
 
   <section id="screen-results" class="screen" aria-labelledby="results-title">
-    <div class="panel">
+    <div class="panel wide">
       <h2 id="results-title">Results</h2>
       <p id="results-note" class="status"></p>
-      <table class="results"><thead><tr><th>#</th><th>Driver</th><th>Time</th><th>Best lap</th></tr></thead><tbody id="results-body"></tbody></table>
+      <div class="results-grid">
+        <div id="podium" class="podium" aria-label="Top three"></div>
+        <table class="results"><thead><tr><th>#</th><th>Driver</th><th>Time</th><th>Best lap</th></tr></thead><tbody id="results-body"></tbody></table>
+      </div>
       <div class="actions">
         <button id="btn-menu">Menu</button>
+        <button id="btn-change">Change map</button>
         <button id="btn-again" class="primary">Race again</button>
       </div>
     </div>
   </section>
 
   <section id="screen-settings" class="screen" aria-labelledby="settings-title">
-    <div class="panel">
+    <div class="panel wide">
       <h2 id="settings-title">Settings</h2>
+      <div class="settings-grid">
+      <div>
+      <h3>General</h3>
       <label>Volume <input type="range" id="set-volume" min="0" max="1" step="0.05"></label>
       <label>Player 1 name <input id="set-name1" maxlength="20"></label>
       <label>Player 2 name <input id="set-name2" maxlength="20"></label>
       <label><input type="checkbox" id="set-rotate"> 2D view turns with the car</label>
+      <h3>Online</h3>
+      <label>STUN/TURN servers (optional, for play across different networks)
+        <input id="set-ice" placeholder="empty = local network only" spellcheck="false"></label>
+      <p class="fineprint">Leave empty to stay on your local network. A STUN server is run by a third party and learns your public IP address.</p>
+      <h3>Data</h3>
+      <button id="set-clear">Delete saved settings, ghosts and custom maps</button>
+      </div>
+      <div>
       <h3>Hand steering</h3>
       <label>Steering at full lock <input type="range" id="set-lock" min="20" max="70" step="1"> <span id="set-lock-val"></span>°</label>
       <label>Dead zone <input type="range" id="set-dead" min="0" max="10" step="1"> <span id="set-dead-val"></span>°</label>
@@ -140,34 +178,38 @@
       <label><input type="checkbox" id="set-invert"> Invert steering</label>
       <label><input type="checkbox" id="set-preview"> Show the camera preview while racing</label>
       <label><input type="checkbox" id="set-pauselost"> Pause a solo race when hands are lost</label>
-      <h3>Online</h3>
-      <label>STUN/TURN servers (optional, for play across different networks)
-        <input id="set-ice" placeholder="empty = local network only" spellcheck="false"></label>
-      <p class="fineprint">Leave empty to stay on your local network. A STUN server is run by a third party and learns your public IP address.</p>
-      <h3>Data</h3>
-      <button id="set-clear">Delete saved settings, ghosts and custom maps</button>
+      </div>
+      </div>
       <div class="actions"><button data-go="menu" class="primary">Done</button></div>
     </div>
   </section>
 
   <section id="screen-help" class="screen" aria-labelledby="help-title">
-    <div class="panel">
+    <div class="panel wide">
       <h2 id="help-title">How to play</h2>
-      <h3>Goal</h3>
-      <p>Finish the laps (or reach the end of a sprint) before the others. Barriers keep you on the route. Drive through the blue boxes to pick up an item.</p>
-      <h3>Controls</h3>
-      <table class="keys">
-        <tr><th>Hands (wheel)</th><td>Hold both hands up like a wheel and turn it. Two fists: brake / reverse. Pinch: use item. The car accelerates by itself.</td></tr>
-        <tr><th>One hand</th><td>Tilt your knuckles to steer. Fist: brake / reverse. Pinch: use item.</td></tr>
-        <tr><th>Keyboard</th><td>Arrows or WASD to drive, Space to use an item, R to reset. Split screen: player 1 WASD + Space, player 2 arrows + Enter.</td></tr>
-        <tr><th>Gamepad</th><td>Left stick steers, RT accelerates, LT brakes, A uses an item, Y resets.</td></tr>
-        <tr><th>Phone</th><td>Tilt to steer, the car accelerates by itself, hold BRAKE to brake, ITEM to use an item.</td></tr>
-      </table>
-      <h3>Items</h3>
-      <p><b>Boost</b>: a burst of speed. <b>Shield</b>: blocks the next flash for 5 s. <b>Flash</b>: dazzles the cars just ahead of you for 2 s (they steer and accelerate less).</p>
-      <h3>Pause</h3>
-      <p>Esc or P pauses a local race. In an online race the II button opens a menu for leaving; the race doesn't stop. Hand and touch players are put back on the track by themselves when stuck for 4 seconds.</p>
-      <p>The full player guide is in <code>docs/player-guide.md</code>.</p>
+      <div class="help-grid">
+        <div>
+          <h3>Goal</h3>
+          <p>Finish the laps (or reach the end of a sprint) before the others. Barriers keep you on the route. Drive through the blue boxes to pick up an item.</p>
+          <h3>Items</h3>
+          <p><b>Boost</b>: a burst of speed. <b>Shield</b>: blocks the next flash for 5 s. <b>Flash</b>: dazzles the cars just ahead of you for 2 s (they steer and accelerate less).</p>
+          <h3>Pause</h3>
+          <p>Esc or P pauses a local race. In an online race the II button opens a menu for leaving; the race doesn't stop. Hand and touch players are put back on the track by themselves when stuck for 4 seconds.</p>
+          <p>The full player guide is in <code>docs/player-guide.md</code>.</p>
+        </div>
+        <div>
+          <h3>Controls</h3>
+          <div class="keys-wrap">
+          <table class="keys">
+            <tr><th>Hands (wheel)</th><td>Hold both hands up, open, as if resting them on a wheel, and turn them together. Two fists: brake / reverse. Pinch: use item. The car accelerates by itself.</td></tr>
+            <tr><th>One hand</th><td>Hold one hand up, open, and tilt it to steer. Fist: brake / reverse. Pinch: use item.</td></tr>
+            <tr><th>Keyboard</th><td>Arrows or WASD to drive, Space to use an item, R to reset. Split screen: player 1 WASD + Space, player 2 arrows + Enter.</td></tr>
+            <tr><th>Gamepad</th><td>Left stick steers, RT accelerates, LT brakes, A uses an item, Y resets.</td></tr>
+            <tr><th>Phone</th><td>Tilt to steer, the car accelerates by itself, hold BRAKE to brake, ITEM to use an item.</td></tr>
+          </table>
+          </div>
+        </div>
+      </div>
       <div class="actions"><button data-go="menu" class="primary">Back</button></div>
     </div>
   </section>

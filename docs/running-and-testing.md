@@ -130,6 +130,33 @@ Work follows [blueprint/2026-12-27-visual-overhaul-plan.md](blueprint/2026-12-27
   - Both cases now wait for 3 s of race time instead of 3 s of real time. The rebuilt maps have the same or fewer buildings and trees than before, so the change didn't make drawing heavier. `[RUNTIME]`
 - Screenshots: [City Circuit, 3D](evidence/2026-12-27-roads/city-circuit-3d.png), [Oval, 2D](evidence/2026-12-27-roads/oval-2d.png), [Serpentine, split screen](evidence/2026-12-27-roads/serpentine-split-3d.png).
 
+**Screens: map outlines, shared style, set-up cards, hand check (plan Tasks 2 to 5):**
+- `npm test`: 51 of 51 passed. `[RUNTIME]` New: four tests in `tests/ui.test.mjs` (track outlines and the map-card pictures) and "hand check list: seen, level and ready follow the hands; calibrating blocks ready" in `tests/hands.test.mjs`.
+- New browser smoke cases `[RUNTIME]`:
+  - "screens: every main-page screen fits 1280x720 without scrolling". It measures each screen and the scroll height inside its panel, with the graphics options open. It **fails on one screen**: Settings is 76 px too tall. The plan restyles Settings in Task 7; until then this case stays red.
+  - "screens: nothing overflows sideways on phones (390x844, 844x390)": passed.
+  - "menu: keyboard reaches every mode card and button with a visible focus outline": passed.
+  - "set-up: map cards have outlines, an old custom map shows and races": passed. A custom map saved the old way (width 100, no outline) shows as a card with an outline, marked "Custom", and a 2D race on it starts and moves.
+- Full smoke run after Task 4: 20 of 21 passed; the failure is the Settings fit above. `[RUNTIME]`
+- After Task 5, the menu, hand and screen cases: 6 of 7 passed, with the same one failure. The hand cases still reach the race with the fake camera. `[RUNTIME]`
+- Screenshots: [menu](evidence/2026-12-27-screens/menu.png), [editor with the shared style](evidence/2026-12-27-screens/editor-shared-style.png), [race set-up with map cards](evidence/2026-12-27-screens/setup.png), [hand check](evidence/2026-12-27-screens/calib.png).
+
+**Race HUD (plan Task 6):**
+- New smoke case "HUD: minimap and panels stay off the road ahead". It starts a 3D race on Oval Raceway with five AI cars and checks that no HUD panel enters the middle of the screen (30–70% across, 35–85% down), that the minimap is at the top right, that the speed bar exists, that the best lap has its own line, and that the empty item frame shows. `[RUNTIME]`
+  - Before the change it failed: the minimap was over the road at the bottom centre, and the speed bar, best-lap line and empty item frame were missing.
+  - After the change it passed.
+- Full smoke run: 21 of 22 passed; the failure is still the Settings fit (Task 7). Split screen, mirror AR and online races still show their HUDs. `[RUNTIME]`
+- Screenshots: [single player](evidence/2026-12-27-screens/race-hud.png), [split screen](evidence/2026-12-27-screens/split-hud.png).
+
+**Pause, results podium, settings and help (plan Task 7):**
+- The "pause, results screen" case now also checks the podium and the new **Change map** button. Two AI cars are marked finished by a test hook first, because the race ends as soon as the human player finishes; without that, only one car would finish and the podium order would never be tested. `[RUNTIME]`
+  - Before the change: the podium was empty with 3 finishers (failed).
+  - The first version of the button was hidden in local races too (the check was for "any role", and local races have the role `local`): the added assertion failed, the check was corrected, and it passed.
+  - After the change: podium steps in the order 2, 1, 3 (the winner in the middle), and Change map shown.
+- The screen-fit case now passes for **all six screens** at 1280×720 (Settings went from 76 px too tall to 0, with two columns). It also saves pictures of Settings and Help, and opens Settings through its real button so the fields are filled. `[RUNTIME]`
+- Full smoke run: **22 of 22 passed**. `[RUNTIME]`
+- Screenshots: [results with podium](evidence/2026-12-27-screens/results.png), [settings](evidence/2026-12-27-screens/settings.png), [help](evidence/2026-12-27-screens/help.png), [pause](evidence/2026-12-27-screens/pause.png).
+
 ## 5. Manual checks (not yet done by a person)
 
 Do these on real hardware and record the date and result in [JOURNEY.md](JOURNEY.md).

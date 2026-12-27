@@ -5,7 +5,10 @@ const GHOST_PREFIX = 'hgrc.ghost.v1.';
 
 export const DEFAULT_SETTINGS = Object.freeze({
   renderer: '3d', // '3d' | '2d'
-  quality: 'medium', // 'low' | 'medium' | 'high'
+  quality: 'auto', // 'auto' | 'low' | 'medium' | 'high' (auto is the default since 2026-12-27, D-009)
+  autoStep: null, // where Auto quality settled on this device (render/autoQuality.js); null = not measured yet
+  sky: 'day', // 'day' | 'sunset'
+  speedFx: null, // 'on' | 'off'; null = on unless the system asks for reduced motion
   volume: 0.7,
   names: ['Player 1', 'Player 2'],
   controls: ['hands', 'keyboard'], // hand steering first (D-001); the hand check offers the keyboard instead

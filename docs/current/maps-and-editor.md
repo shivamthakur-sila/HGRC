@@ -288,7 +288,7 @@ The build path is `loadMap` then `new Track` in `buildRace` ([app.js:402-413](..
 
 ## 5. Bundled maps
 
-`maps/index.json` lists the maps in menu order. Each entry has `id`, `file`, `name`, `description`, `type`, `laps`, `length`, `source`, `attribution`, `license`, and on four maps `difficulty`. The app doesn't use `difficulty`. `[CODE]` The selection of these six maps is provisional (P-016).
+`maps/index.json` lists the maps in menu order. Each entry has `id`, `file`, `name`, `description`, `type`, `laps`, `length`, `source`, `attribution`, `license`, and on four maps `difficulty`. Since 2026-12-27 each entry also has `outline`: 48 points along the route, scaled into a 100 × 100 box, for the map cards (`trackOutline` in [src/maps/outline.js](../../src/maps/outline.js); drawn by [src/ui/mapCard.js](../../src/ui/mapCard.js)). The app doesn't use `difficulty`. `[CODE]` The selection of these six maps is provisional (P-016).
 
 ### 5.1 The six maps
 Values from the map files and `maps/index.json` `[CODE]`. The test suite checks each `length` against a freshly built track and that check passed `[RUNTIME]`.

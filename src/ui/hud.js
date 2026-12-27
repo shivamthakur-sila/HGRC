@@ -1,5 +1,7 @@
-// Heads-up display: one DOM overlay per player view (position, lap, time, speed, item,
-// messages), plus the minimap and the white-out for the Flash item.
+// Heads-up display: one DOM overlay per player view (position, lap, time, best lap, speed
+// with a bar, item, messages), plus the minimap and the white-out for the Flash item.
+// Layout (D-009): race info top left, minimap top right with the hand status under it,
+// speed bottom right, item bottom left; the middle of the screen stays clear for the road.
 import { ITEMS } from '../sim/items.js';
 
 export function formatTime(t) {
@@ -26,17 +28,23 @@ const el = (tag, cls, parent, text) => {
 };
 
 export class Hud {
-  constructor(container, players, { minimap = true } = {}) {
+  constructor(container, players, { minimap = true, maxSpeed = 420 } = {}) {
     this.container = container;
+    this.maxSpeed = maxSpeed;
     this.views = players.map((p) => {
       const root = el('div', 'hud-view', container);
       const top = el('div', 'hud-top', root);
       const place = el('div', 'hud-place', top);
       const lap = el('div', 'hud-lap', top);
       const time = el('div', 'hud-time', top);
+      const best = el('div', 'hud-best', top);
       const name = el('div', 'hud-name', root, p.name);
       const item = el('div', 'hud-item', root);
       const speed = el('div', 'hud-speed', root);
+      // built once; update() changes only the number and the bar width
+      const speedNum = el('b', '', speed, '0');
+      el('span', 'hud-unit', speed, 'km/h');
+      const speedBar = el('i', '', el('span', 'hud-speedbar', speed));
       const msg = el('div', 'hud-msg', root);
       const sub = el('div', 'hud-sub', root);
       const hand = el('div', 'hud-hand', root);
@@ -46,7 +54,7 @@ export class Hud {
         preview.width = 240;
         preview.height = 135;
       }
-      return { p, root, place, lap, time, name, item, speed, msg, sub, hand, flash, preview, msgUntil: 0, lastText: '' };
+      return { p, root, place, lap, time, best, name, item, speed, speedNum, speedBar, msg, sub, hand, flash, preview, msgUntil: 0, lastText: '' };
     });
     container.classList.toggle('split', players.length > 1);
     this.minimap = minimap ? el('canvas', 'hud-minimap', container) : null;
@@ -62,6 +70,14 @@ export class Hud {
       const r = rects[i];
       Object.assign(v.root.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
     });
+    // the minimap sits at the top right of the first view (the left or top half in split screen)
+    if (this.minimap && rects[0]) {
+      const r = rects[0];
+      const W = this.container.clientWidth || r.x + r.w;
+      // side by side, the pause button sits over the middle: keep the minimap clear of it
+      const gap = r.x + r.w < W - 4 ? 34 : 12;
+      Object.assign(this.minimap.style, { top: r.y + 12 + 'px', right: Math.max(0, W - (r.x + r.w)) + gap + 'px' });
+    }
   }
 
   /** Shows a short message in one view (index) or all views (null). */
@@ -95,9 +111,10 @@ export class Hud {
         v.lap.textContent = car.finished ? 'Finished' : `${pct.toFixed(0)}%`;
       }
       const t = car.finished ? car.finishTime : Math.max(0, race.time);
-      const best = car.bestLap ? `  best ${formatTime(car.bestLap)}` : '';
-      v.time.textContent = formatTime(t) + best;
-      v.speed.innerHTML = `<b>${Math.round(Math.abs(car.speed) * 0.36)}</b> km/h`;
+      v.time.textContent = formatTime(t);
+      v.best.textContent = car.bestLap ? `Best ${formatTime(car.bestLap)}` : '';
+      v.speedNum.textContent = String(Math.round(Math.abs(car.speed) * 0.36));
+      v.speedBar.style.width = Math.min(100, (Math.abs(car.speed) / this.maxSpeed) * 100).toFixed(1) + '%';
       v.item.textContent = car.item ? `${ITEMS[car.item].icon} ${ITEMS[car.item].label}` : '';
       v.item.className = 'hud-item' + (car.item ? ' has' : '');
       // messages: countdown, wrong way, finish

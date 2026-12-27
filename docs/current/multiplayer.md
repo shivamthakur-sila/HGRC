@@ -41,7 +41,7 @@ These were made while building, **without owner confirmation**. They are provisi
   - otherwise: one view above the other;
   - a gap of about 2 px separates them.
 - One canvas holds both views. The 2D view draws each in turn ([view2d.js:41-48](../../src/render/view2d.js#L41-L48)); the 3D view sets a WebGL viewport and scissor per view ([view3d.js:344-354](../../src/render/view3d.js#L344-L354)).
-- Each player has a HUD panel placed over their view ([hud.js:60-65](../../src/ui/hud.js#L60-L65)). One minimap shows both players' cars ([session.js:157](../../src/game/session.js#L157)).
+- Each player has a HUD panel placed over their view ([hud.js:68-81](../../src/ui/hud.js#L68-L81)). One minimap, at the top right of player 1's view, shows both players' cars ([session.js:157](../../src/game/session.js#L157)).
 - The layout is recomputed when the window is resized ([session.js:92-97](../../src/game/session.js#L92-L97)).
 - Each human car has its own engine sound, at 0.6 volume when there are two players ([session.js:162-166](../../src/game/session.js#L162-L166)).
 
@@ -364,7 +364,7 @@ Guest ([app.js:730-741](../../src/game/app.js#L730-L741)):
 
 The guest's controller was prepared when it joined the room ([app.js:709](../../src/game/app.js#L709)). For hand steering, the camera therefore opens at join time.
 
-**Hand players online** skip the hand-check screen. On both sides, hand inputs start calibrating when the session starts, and a notice says "Hold your hands level, like a wheel: calibrating during the countdown." ([app.js:473-479](../../src/game/app.js#L473-L479), [app.js:693](../../src/game/app.js#L693), [app.js:738](../../src/game/app.js#L738)).
+**Hand players online** skip the hand-check screen. On both sides, hand inputs start calibrating when the session starts, and a notice says "Hold your hands up, open and level: calibrating during the countdown." ([app.js:524-529](../../src/game/app.js#L524-L529), [app.js:743](../../src/game/app.js#L743), [app.js:788](../../src/game/app.js#L788)).
 
 ### Finish, results and back to the lobby `[CODE]`
 - The host's race ends when every racer has finished, every human has finished, or 40 s after the winner ([race.js:272-282](../../src/sim/race.js#L272-L282)).

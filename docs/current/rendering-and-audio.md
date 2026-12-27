@@ -9,7 +9,8 @@ Contents: [1. Which view runs](#1-which-view-runs) · [2. The 3D view](#2-the-3d
 
 ## 1. Which view runs
 
-The race set-up has "View" (3D or 2D top-down) and "Quality" (Low, Medium, High) ([index.html:54-56](../../index.html#L54-L56)). They are saved in the settings; the defaults are 3D and Medium ([storage.js:7-8](../../src/game/storage.js#L7-L8)). `[CODE]`
+The race set-up has a "Graphics" fold with "View" (3D or 2D top-down), "Quality" (Auto, Low, Medium, High), "Sky" (Day, Sunset) and "Speed effects" (On, Off) ([index.html:62-65](../../index.html#L62-L65)). They are saved in the settings; the defaults are 3D, Auto, Day, and speed effects on unless the system asks for reduced motion ([storage.js:7-11](../../src/game/storage.js#L7-L11)). `[CODE]`
+- **Not working yet (2026-12-27, D-009 in progress):** "Auto" behaves as Medium, because `View3D` falls back to Medium for a level it doesn't know ([view3d.js:29](../../src/render/view3d.js#L29)); the Auto ladder comes in plan Task 13. "Sky" and "Speed effects" are saved but not used by the renderer yet (plan Tasks 15 and 16). `[CODE]`
 
 | Setting and condition | View used |
 |---|---|
@@ -122,7 +123,7 @@ One perspective camera per followed car, near plane 2, far plane 20,000 ([view3d
 - The sun moves over each player's car before their view is drawn. three.js redraws the shadow map on every render call by default, so shadows are drawn twice per frame in split screen. `[CODE]`
 - `View2D` clips each view to its rectangle on the same canvas.
 - Mirror AR is not offered in split screen ([app.js:196](../../src/game/app.js#L196)).
-- At 1280×720 the top-centre minimap covers the second player's name label (visible in the screenshot; [app.css:75](../../styles/app.css#L75) vs [app.css:93](../../styles/app.css#L93)).
+- Until 2026-12-27, at 1280×720 the top-centre minimap covered the second player's name label (visible in the screenshot above). Since D-009 the minimap sits at the top right of the first player's view and the name labels are clear of it (section 5).
 
 ### 2.9 Mirror AR
 Provisional (P-008: "option A, mirror AR"). It is **not** WebXR: the 3D scene isn't placed in the room, it is drawn over the camera picture.
@@ -187,31 +188,38 @@ Hand tracking itself is described in [controls.md](controls.md).
 - One dot per car in its colour. Local players' dots are bigger with a white ring; ghosts are half transparent.
 
 Where and when:
-- The minimap canvas is 220 × 160 pixels, shown at 180 × 130 at the bottom centre; in split screen 150 × 108 at the top centre ([app.css:92-93](../../styles/app.css#L92-L93)).
+- The minimap canvas is 220 × 160 pixels, shown at 180 × 130, 85% opaque, at the **top right** of the first view; in split screen 150 × 108 at the top right of the left (or top) view ([app.css:210-223](../../styles/app.css#L210-L223)). `Hud.layout()` sets its position from that view's rectangle ([hud.js:73-80](../../src/ui/hud.js#L73-L80); side by side it keeps 34 px from the middle so the pause button stays clear). Until 2026-12-27 it was at the bottom centre, over the road.
 - It is redrawn every third frame ([session.js:157](../../src/game/session.js#L157)).
 - With the 3D view, a separate `View2D` with an empty world exists only to draw the minimap ([session.js:77](../../src/game/session.js#L77)).
 
 ## 5. HUD
-`Hud` ([src/ui/hud.js](../../src/ui/hud.js)) builds one HTML overlay per local player and places it over that player's view rectangle ([hud.js:60-65](../../src/ui/hud.js#L60-L65)). Styles: [app.css:68-93](../../styles/app.css#L68-L93). `[CODE]`
+`Hud` ([src/ui/hud.js](../../src/ui/hud.js)) builds one HTML overlay per local player and places it over that player's view rectangle ([hud.js:68-81](../../src/ui/hud.js#L68-L81)). Styles: [app.css:173-225](../../styles/app.css#L173-L225). `[CODE]`
+
+Layout since 2026-12-27 (D-009): race information at the top left, the minimap at the top right with the hand status and preview under it, speed at the bottom right, the item frame at the bottom left. The middle of the view stays clear for the road; the smoke test "HUD: minimap and panels stay off the road ahead" checks that no panel enters the middle 40% × 50% of a 1280×720 race. `[RUNTIME]` In split screen each half gets a smaller version ([screenshot](../evidence/2026-12-27-screens/split-hud.png)).
+
+![Race HUD](../evidence/2026-12-27-screens/race-hud.png)
+
+*Single player on Oval Raceway, 3D view, headless Chrome with SwiftShader, 1280×720, 2026-12-27, smoke test. The best lap was set by the test to show its line.* `[RUNTIME]`
 
 | Element | Shows |
 |---|---|
 | Place | Position and the number of cars, for example "3/6" (ghosts not counted) |
 | Lap | "Lap n/N" on circuits; percentage of the race distance on sprints; "Finished" |
-| Time | Race time (or finishing time) as m:ss.hh, plus the best lap |
+| Time | Race time (or finishing time) as m:ss.hh |
+| Best | "Best m:ss.hh" on its own line under the time, once a lap is done (hidden before) |
 | Name | The player's name |
-| Speed | km/h, computed as \|speed\| × 0.36 (10 units per metre) |
-| Item | The held item's icon and name |
-| Big message | Countdown "3", "2", "1", then "GO!" (also for the first second of racing); "1st place" and so on when finished; "WRONG WAY" after more than 1 s the wrong way ([hud.js:103-123](../../src/ui/hud.js#L103-L123)) |
+| Speed | km/h, computed as \|speed\| × 0.36 (10 units per metre), with a bar under it filled to \|speed\| ÷ the car's top speed (`CAR.maxSpeed`, passed in by the session), at most 100% |
+| Item | The held item's icon and name in a framed box; an empty dashed frame marked "ITEM" when there is none |
+| Big message | Countdown "3", "2", "1", then "GO!" (also for the first second of racing); "1st place" and so on when finished; "WRONG WAY" after more than 1 s the wrong way ([hud.js:120-140](../../src/ui/hud.js#L120-L140)). The countdown is drawn at 96 to 160 px depending on the window height |
 | Short messages | Lap time, "Got … ! Pinch / Press item to use", "Shield blocked a flash", "Back on track", "FLASHED!" ([session.js:215-232](../../src/game/session.js#L215-L232)) |
 | Effect line | BOOST, SHIELD or FLASHED! |
 | Hand status | Only for hand-steered players: ✋ and the tracking quality, with a green, amber or red edge; "hands lost: show your hands" after a long loss |
 | Hand preview | Small camera picture with the tracked hands, for hand players when the setting is on, not in AR |
-| Flash white-out | A white layer whose opacity follows the Flash effect, updated every frame ([hud.js:87](../../src/ui/hud.js#L87)) |
+| Flash white-out | A white layer whose opacity follows the Flash effect, updated every frame ([hud.js:103](../../src/ui/hud.js#L103)) |
 
-- Text is rewritten at most every 66 ms, about 15 times a second ([hud.js:82-83](../../src/ui/hud.js#L82-L83)).
+- Text is rewritten at most every 66 ms, about 15 times a second ([hud.js:98-99](../../src/ui/hud.js#L98-L99)). The speed number and bar are built once and only their text and width change.
 - There is no live leaderboard; the full results table appears after the race ([app.js:489-530](../../src/game/app.js#L489-L530)).
-- In split screen the HUD container gets the `split` class, which moves the minimap ([hud.js:51](../../src/ui/hud.js#L51)).
+- In split screen the HUD container gets the `split` class, which makes every panel smaller ([hud.js:59](../../src/ui/hud.js#L59)).
 - The pause button, the pause and "Hands lost" dialog and notices are part of `index.html` and `app.js`, not `Hud`.
 
 ## 6. Audio

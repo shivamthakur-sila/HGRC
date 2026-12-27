@@ -144,7 +144,7 @@ class Page {
   async key(code, type) {
     const keys = {
       ArrowUp: [38, 'ArrowUp'], ArrowDown: [40, 'ArrowDown'], ArrowLeft: [37, 'ArrowLeft'], ArrowRight: [39, 'ArrowRight'], Escape: [27, 'Escape'],
-      KeyW: [87, 'w'], KeyA: [65, 'a'], KeyS: [83, 's'], KeyD: [68, 'd'], KeyR: [82, 'r'], Space: [32, ' ', ' '], Enter: [13, 'Enter', '\r'],
+      KeyW: [87, 'w'], KeyA: [65, 'a'], KeyS: [83, 's'], KeyD: [68, 'd'], KeyR: [82, 'r'], Space: [32, ' ', ' '], Enter: [13, 'Enter', '\r'], Tab: [9, 'Tab'],
     };
     const [vk, key, text] = keys[code];
     // like a real keyboard, Space and Enter also produce text (that is what activates a focused button)
@@ -244,6 +244,73 @@ async function main() {
       return { maps: n };
     });
 
+    // ---- screens (2026-12-27, visual overhaul plan Task 3) ----
+    const SCREENS = ['menu', 'setup', 'calib', 'results', 'settings', 'help'];
+    const measureScreens = async (shoot = false) => {
+      const out = {};
+      await page.click('[data-mode=online]'); // the fullest set-up screen, with the Graphics group open
+      await page.eval(`document.getElementById('gfx').open = true; true`);
+      for (const id of SCREENS) {
+        // settings through its real button, so its fields are filled as a player sees them
+        if (id === 'settings') await page.eval(`document.querySelector('#screen-menu [data-go=settings]').click(), true`);
+        else if (id !== 'setup') await page.eval(`window.__hgrcShow(${JSON.stringify(id)})`);
+        out[id] = await page.eval(`(() => {
+          const s = document.getElementById('screen-${id}');
+          const W = innerWidth;
+          const outside = [...s.querySelectorAll('button, a.button, select, input')].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.left < -1 || b.right > W + 1); }).map((e) => e.id || e.textContent.trim().slice(0, 20));
+          // a panel that scrolls inside itself is still a screen that does not fit (only the map list may scroll)
+          const panel = Math.max(0, ...[...s.querySelectorAll('.panel')].map((p) => p.scrollHeight - p.clientHeight));
+          return { over: Math.max(s.scrollHeight - s.clientHeight, panel), wide: s.scrollWidth - s.clientWidth, outside };
+        })()`);
+        if (shoot && (id === 'settings' || id === 'help')) shots.push(await page.shot(`screen-${id}.png`));
+      }
+      await page.eval(`document.getElementById('gfx').open = false; window.__hgrcShow('menu')`);
+      return out;
+    };
+
+    await test('screens: every main-page screen fits 1280x720 without scrolling', async () => {
+      const out = await measureScreens(true);
+      const bad = Object.entries(out).filter(([, v]) => v.over > 1 || v.wide > 1 || v.outside.length);
+      expect(!bad.length, 'screens overflow at 1280x720', out);
+      return out;
+    });
+
+    await test('screens: nothing overflows sideways on phones (390x844, 844x390)', async () => {
+      const res = {};
+      try {
+        for (const [w, h] of [[390, 844], [844, 390]]) {
+          await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: true });
+          await sleep(200);
+          res[`${w}x${h}`] = await measureScreens();
+        }
+      } finally {
+        await page.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+        await sleep(200);
+      }
+      const bad = [];
+      for (const [size, screens] of Object.entries(res)) for (const [id, v] of Object.entries(screens)) if (v.wide > 1 || v.outside.length) bad.push({ size, id, ...v });
+      expect(!bad.length, 'sideways overflow on a phone', bad);
+      return Object.fromEntries(Object.entries(res).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).map(([id, x]) => [id, x.over]))]));
+    });
+
+    await test('menu: keyboard reaches every mode card and button with a visible focus outline', async () => {
+      await page.eval(`window.__hgrcShow('menu'); document.activeElement.blur(); true`);
+      const seen = [];
+      for (let i = 0; i < 12; i++) {
+        await page.key('Tab', 'keyDown');
+        await page.key('Tab', 'keyUp');
+        seen.push(await page.eval(`(() => { const a = document.activeElement; const cs = getComputedStyle(a); return { t: a.dataset.mode || a.dataset.go || a.getAttribute('href'), outline: cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2 }; })()`));
+      }
+      for (const k of ['ai', 'split', 'online', 'trial', 'settings', 'help', 'editor.html']) expect(seen.some((s) => s.t === k), 'not reachable by Tab: ' + k, seen);
+      expect(seen.every((s) => !s.t || s.outline), 'focus outline missing', seen);
+      await page.eval(`document.querySelector('[data-mode=ai]').focus(); true`);
+      await page.key('Enter', 'keyDown');
+      await page.key('Enter', 'keyUp');
+      await page.waitFor(`document.querySelector('#screen-setup.active')`, 3000, 'set-up via Enter');
+      await page.eval(`window.__hgrcShow('menu')`);
+      return { reached: seen.map((s) => s.t).filter(Boolean) };
+    });
+
     await test('menu: choosing a mode before the map list has arrived works', async () => {
       // slow the network so the click lands before maps/index.json does
       await page.send('Network.emulateNetworkConditions', { offline: false, latency: 1500, downloadThroughput: -1, uploadThroughput: -1 });
@@ -295,12 +362,20 @@ async function main() {
       const paused = await page.eval(`window.__hgrc.session.paused`);
       shots.push(await page.shot('pause.png'));
       await page.click('#btn-resume');
+      // test hook: two AI cars have finished already, so the podium has three steps
+      await page.eval(`(() => { const r = window.__hgrc.session.race; let n = 0; for (const id of ['ai2', 'ai1']) { const c = r.byId.get(id); c.finished = true; c.finishTime = r.time + n++; c.finishPlace = n; if (r.winnerTime === null) r.winnerTime = c.finishTime; } return true; })()`);
       // test hook: put the player on the last lap's finishing stretch so the race ends quickly
       await page.eval(`(() => { const r = window.__hgrc.session.race; const me = r.byId.get('P1'); me.lap = r.track.laps; me.lapsDone = r.track.laps - 1; return true; })()`);
       await page.waitFor(`document.querySelector('#screen-results.active')`, 15000, 'results screen');
       const rows = await page.eval(`document.querySelectorAll('#results-body tr').length`);
       shots.push(await page.shot('results.png'));
-      return { paused, rows };
+      const podium = await page.eval(`[...document.querySelectorAll('#podium .podium-step')].map((s) => s.dataset.place)`);
+      const finishers = await page.eval(`[...document.querySelectorAll('#results-body tr')].filter((tr) => !/did not finish/.test(tr.textContent)).length`);
+      expect(finishers >= 3 && podium.length === Math.min(3, finishers) && podium.join() === '2,1,3', 'podium', { podium, finishers });
+      // a local race offers 'Change map' (online races don't)
+      const change = await page.eval(`(() => { const b = document.getElementById('btn-change'); return !!b && !b.hidden && b.getBoundingClientRect().width > 0; })()`);
+      expect(change, 'Change map button shown after a local race', { change });
+      return { paused, rows, podium, finishers, change };
     });
 
     await test('race in the 3D view (WebGL via SwiftShader)', async () => {
@@ -432,6 +507,29 @@ async function main() {
       await sleep(250);
       return { minSpeed: min };
     };
+
+    await test('HUD: minimap and panels stay off the road ahead', async () => {
+      await startRace(page, { renderer: '3d', ai: '5', map: 'oval-raceway' });
+      await racing();
+      await page.key('ArrowUp', 'keyDown');
+      await sleep(2500);
+      // a best lap is shown on its own line; give the car one so the line has content
+      await page.eval(`(() => { window.__hgrc.session.race.byId.get('P1').bestLap = 61.234; return true; })()`);
+      await sleep(300);
+      const r = await page.eval(`(() => {
+        const W = innerWidth, H = innerHeight, road = { l: W * 0.3, r: W * 0.7, t: H * 0.35, b: H * 0.85 };
+        const hit = (e) => { const b = e.getBoundingClientRect(); return b.width && !(b.right < road.l || b.left > road.r || b.bottom < road.t || b.top > road.b); };
+        const sel = ['.hud-minimap', '.hud-top', '.hud-best', '.hud-speed', '.hud-item', '.hud-hand', '.hud-preview', '.hud-name'];
+        const m = document.querySelector('.hud-minimap').getBoundingClientRect();
+        const best = document.querySelector('.hud-best');
+        return { overlaps: sel.filter((s) => [...document.querySelectorAll(s)].some(hit)), minimapTopRight: m.top < 40 && W - m.right < 40, bar: !!document.querySelector('.hud-speedbar i'), barWidth: document.querySelector('.hud-speedbar i')?.style.width || null, best: best ? best.textContent : null, item: document.querySelector('.hud-item').getBoundingClientRect().width };
+      })()`);
+      shots.push(await page.shot('race-hud.png'));
+      await page.key('ArrowUp', 'keyUp');
+      await quit();
+      expect(!r.overlaps.length && r.minimapTopRight && r.bar && /1:01\.23/.test(r.best || '') && r.item > 0, 'HUD layout', r);
+      return r;
+    });
 
     await test('controls: keyboard (arrows and WASD) steers both ways, brakes, reverses, uses items, resets', async () => {
       await startRace(page, { renderer: '2d', ai: '0' });
@@ -618,6 +716,37 @@ async function main() {
         expect(r.arrowsHidden, name + ': arrow buttons still shown while tilt works', out);
       }
       return out;
+    });
+
+    await test('set-up: map cards have outlines, an old custom map shows and races', async () => {
+      // a custom map saved before D-009: oval data at the old width, stored the way the editor stores it
+      await page.eval(`(async () => { const d = await (await fetch('maps/oval-raceway.json')).json(); d.id = 'old-custom'; d.meta.name = 'Old custom'; d.params.roadWidth = 100; localStorage.setItem('hgrc.maps.v1', JSON.stringify([d])); return true; })()`);
+      try {
+        await page.goto(BASE + '/');
+        await page.waitFor('window.__hgrc && window.__hgrc.maps.length >= 7', 15000, 'maps incl. the custom one');
+        await page.click('[data-mode=ai]');
+        await page.waitFor(`document.querySelector('#screen-setup.active') && document.querySelectorAll('.map-item').length >= 7`, 10000, 'set-up cards');
+        const cards = await page.eval(`[...document.querySelectorAll('.map-item')].map((b) => ({ id: b.dataset.id, path: !!b.querySelector('svg.map-thumb path'), custom: /custom/i.test(b.textContent) }))`);
+        expect(cards.length >= 7 && cards.every((c) => c.path), 'every card has an outline', cards);
+        expect(cards.find((c) => c.id === 'old-custom')?.custom, 'the custom map is marked', cards);
+        const gfx = await page.eval(`({ auto: !!document.querySelector('#opt-quality option[value=auto]'), sky: !!document.getElementById('opt-sky'), fx: !!document.getElementById('opt-speedfx'), inDetails: !!document.querySelector('details#gfx #opt-quality') })`);
+        expect(gfx.auto && gfx.sky && gfx.fx && gfx.inDetails, 'graphics options', gfx);
+        await page.eval(`document.getElementById('gfx').open = true; true`);
+        shots.push(await page.shot('setup.png'));
+        await page.eval(`document.getElementById('gfx').open = false; true`);
+        await page.eval(`window.__hgrcShow('menu')`);
+        await startRace(page, { renderer: '2d', map: 'old-custom', ai: '1' });
+        await racing();
+        await page.key('ArrowUp', 'keyDown');
+        await page.waitFor(`window.__hgrc.session.race.byId.get('P1').progress > -60`, 20000, 'driving on the old custom map');
+        await page.key('ArrowUp', 'keyUp');
+        const w = await page.eval('window.__hgrc.session.race.track.width');
+        await quit();
+        await page.click('#btn-quit').catch(() => {});
+        return { cards: cards.length, width: w };
+      } finally {
+        await page.eval(`localStorage.removeItem('hgrc.maps.v1'); true`);
+      }
     });
 
     await test('online: host and client in two tabs (WebRTC on this machine)', async () => {

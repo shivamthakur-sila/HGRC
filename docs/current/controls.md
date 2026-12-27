@@ -260,15 +260,22 @@ Set with Settings → "Throttle" (`auto`, `push`, `pinch`; default `auto`). Sour
 | 3000 ms with **no** samples | Calibration is **cancelled**; the previous neutral stays (none = the default) |
 
   - The check also runs from `output()` ([handSteering.js:230](../../src/input/hands/handSteering.js#L230)), so calibration ends on time even when no hands are visible. A calibration can't stay open and finish mid-race. `[CODE]`
-- **Check screen, local races** ([app.js:312-381](../../src/game/app.js#L312-L381), [index.html:76-94](../../index.html#L76-L94)) `[CODE]`:
+- **Check screen, local races** ([app.js:335-432](../../src/game/app.js#L335-L432), [index.html:88-117](../../index.html#L88-L117)) `[CODE]`:
   - It loads the tracker ("Loading hand tracking…", then "Hand tracking ready (GPU)" or "(CPU)"), opens the camera and starts tracking.
   - Each frame it draws the mirrored camera picture, the hand skeletons and the virtual wheel, and moves a steering bar.
-  - **"Calibrate and race"** is enabled only while every hand player is `tracked`. Clicking it starts calibration for every hand player and shows "Hold still… calibrating".
-  - The race starts once no hand player is still calibrating: checked first after 1 s, then every 50 ms, giving up after 3.5 s ([app.js:334-348](../../src/game/app.js#L334-L348)). Because of the 3 s rule above, that is normally 1–3 s. `[INFERRED]`
-  - **"Use keyboard instead"** closes the camera and replaces every hand control with the keyboard ([app.js:327-333](../../src/game/app.js#L327-L333)). This is the blueprint's keyboard fallback.
-  - **"Back"** releases the camera and returns to setup ([app.js:322-326](../../src/game/app.js#L322-L326)).
+  - Since 2026-12-27 (D-009, closes KI-50) the screen says: "Hold both hands up, open, as if resting them on a steering wheel. Turn them together to steer. Make two fists only when you want to brake." With one hand: "Hold one hand up, open, with your palm or the back of your hand to the camera. Tilt it to steer. Make a fist only when you want to brake."
+  - A checklist ticks itself each frame ([checklist.js](../../src/input/hands/checklist.js), [app.js:421-422](../../src/game/app.js#L421-L422)):
+    | Item | Ticked when |
+    |---|---|
+    | "Both hands seen" ("Your hand seen" with one hand) | every hand player is `tracked` |
+    | "Hands level" ("Hand level") | seen, and every hand player's steering is under 0.3 either way |
+    | "Hold still… calibrated" | the calibration has ended, just before the race starts |
+  - **"Calibrate and race"** is enabled only while both of the first two items are ticked (before 2026-12-27: only while tracked). Clicking it starts calibration for every hand player and shows "Hold still… calibrating".
+  - The race starts once no hand player is still calibrating: checked first after 1 s, then every 50 ms, giving up after 3.5 s ([app.js:378-396](../../src/game/app.js#L378-L396)). It then ticks the last item and starts the race 0.35 s later. Because of the 3 s rule above, that is normally 1–3 s. `[INFERRED]`
+  - **"Use keyboard instead"** closes the camera and replaces every hand control with the keyboard ([app.js:371-377](../../src/game/app.js#L371-L377)). This is the blueprint's keyboard fallback.
+  - **"Back"** releases the camera and returns to setup ([app.js:366-370](../../src/game/app.js#L366-L370)).
   - If loading or the camera fails, the error message appears in the status line and the race doesn't start.
-- **Online races** have no check screen. `calibrateDuringCountdown()` starts calibration as the race view opens and shows "Hold your hands level, like a wheel: calibrating during the countdown." ([app.js:473-479](../../src/game/app.js#L473-L479), called at [app.js:693](../../src/game/app.js#L693) and [app.js:738](../../src/game/app.js#L738)). The 3 s countdown covers the 1–3 s a calibration takes. `[INFERRED]` If the hands aren't seen in that time, the calibration is cancelled and the default neutral is used. `[CODE]`
+- **Online races** have no check screen. `calibrateDuringCountdown()` starts calibration as the race view opens and shows "Hold your hands up, open and level: calibrating during the countdown." ([app.js:524-529](../../src/game/app.js#L524-L529), called at [app.js:743](../../src/game/app.js#L743) and [app.js:788](../../src/game/app.js#L788)). The 3 s countdown covers the 1–3 s a calibration takes. `[INFERRED]` If the hands aren't seen in that time, the calibration is cancelled and the default neutral is used. `[CODE]`
 - "Race again" and "Restart" reuse the inputs and the earlier calibration. `[CODE]`
 - `[RUNTIME]` 2026-12-23: the check screen rendered over the fake camera ([screenshot](../screenshots/2026-12-23_calibration-fake-camera.png)).
 - The fake camera shows no hands, so the smoke test enables "Calibrate and race" through a test hook ([smoke.mjs:345-346](../../scripts/smoke.mjs#L345-L346)). `[CODE]`

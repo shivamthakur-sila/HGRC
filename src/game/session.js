@@ -75,7 +75,7 @@ export class GameSession {
       this.view = new View2D(this.canvas, { world: this.loaded.world, track: this.race.track, markings: this.loaded.markings }, { rotate: settings.rotate2d });
     }
     this.mini = this.view.kind === '2d' ? this.view : new View2D(document.createElement('canvas'), { world: { envelopes: [], graph: { segments: [] }, buildings: [], trees: [] }, track: this.race.track });
-    this.hud = new Hud(this.hudRoot, this.players.map((p) => ({ carId: p.carId, name: p.name, hands: p.input.kind === 'hands', preview: p.input.kind === 'hands' && settings.hands.showPreview && !this.ar })));
+    this.hud = new Hud(this.hudRoot, this.players.map((p) => ({ carId: p.carId, name: p.name, hands: p.input.kind === 'hands', preview: p.input.kind === 'hands' && settings.hands.showPreview && !this.ar })), { maxSpeed: CAR.maxSpeed });
     this.layout();
     this.onResize = () => this.layout();
     window.addEventListener('resize', this.onResize);

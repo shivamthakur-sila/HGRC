@@ -11,6 +11,7 @@ import { Graph } from '../src/world/graph.js';
 import { World, DEFAULT_PARAMS } from '../src/world/world.js';
 import { serializeMap, validateMap, loadMap } from '../src/maps/format.js';
 import { Track } from '../src/maps/track.js';
+import { trackOutline } from '../src/maps/outline.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'maps');
@@ -60,6 +61,7 @@ function emit(map, extra = {}) {
     attribution: map.meta.attribution || '',
     license: map.meta.license || '',
     ...extra,
+    outline: trackOutline(track), // for the map cards on the set-up screen
   });
   console.log(`${file}: ${map.track.type}, ${Math.round(track.length)} units, ${track.walls.length} wall segments, ${map.graph.points.length} points${v.warnings.length ? ' (warnings: ' + v.warnings.join('; ') + ')' : ''}`);
   return track;
