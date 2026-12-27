@@ -16,6 +16,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'maps');
 mkdirSync(out, { recursive: true });
 const CREATED = '2026-12-23';
+// D-009 (2026-12-27): roads about 20% wider than the classic saves' 100. Buildings and trees are
+// generated around the wider roads (the classic saves' decor stood next to the old, narrower ones).
+const CITY_WIDTH = 125;
 
 function readClassic(rel) {
   const text = readFileSync(join(root, rel), 'utf8');
@@ -23,14 +26,6 @@ function readClassic(rel) {
   const j = text.lastIndexOf(')');
   if (!text.startsWith('const world = World.load(') || i < 0 || j < i) throw new Error(`${rel}: unexpected classic format`);
   return JSON.parse(text.slice(i + 1, j));
-}
-
-function classicDecor(o) {
-  const r = (v) => Math.round(v * 10) / 10;
-  return {
-    buildings: o.buildings.map((b) => [...b.base.points.flatMap((p) => [r(p.x), r(p.y)]), Math.round(b.height || 200)]),
-    trees: o.trees.map((t) => [r(t.center.x), r(t.center.y)]),
-  };
 }
 
 function classicParams(o) {
@@ -80,6 +75,7 @@ const OSM_ATTR = '© OpenStreetMap contributors (ODbL). Place, query and date of
   const target = o.markings.find((m) => m.type === 'target');
   const a = pointIndexAt(graph, start.center);
   const b = pointIndexAt(graph, target.center);
+  const params = { ...classicParams(o), roadWidth: CITY_WIDTH };
   emit(
     serializeMap({
       id: 'hilltop-sprint',
@@ -91,10 +87,10 @@ const OSM_ATTR = '© OpenStreetMap contributors (ODbL). Place, query and date of
         license: 'Unknown (see docs/provenance.md)',
         created: CREATED,
       },
-      params: classicParams(o),
+      params,
       graph,
       track: { type: 'sprint', waypoints: [a, b] },
-      world: new World(graph).decorFromJSON(classicDecor(o)),
+      world: new World(graph, params).generateDecor(41),
     }),
     { difficulty: 'easy' },
   );
@@ -107,7 +103,9 @@ const OSM_ATTR = '© OpenStreetMap contributors (ODbL). Place, query and date of
   const target = o.markings.find((m) => m.type === 'target');
   const a = pointIndexAt(graph, start.center);
   const b = pointIndexAt(graph, target.center);
-  const decor = classicDecor(o);
+  const params = { ...classicParams(o), roadWidth: CITY_WIDTH };
+  // one decor for both city maps: same streets
+  const decor = new World(graph, params).generateDecor(43).decorToJSON();
   emit(
     serializeMap({
       id: 'city-sprint',
@@ -120,10 +118,10 @@ const OSM_ATTR = '© OpenStreetMap contributors (ODbL). Place, query and date of
         attribution: OSM_ATTR,
         created: CREATED,
       },
-      params: classicParams(o),
+      params,
       graph,
       track: { type: 'sprint', waypoints: [a, b] },
-      world: new World(graph).decorFromJSON(decor),
+      world: new World(graph, params).decorFromJSON(decor),
     }),
   );
 
@@ -133,6 +131,8 @@ const OSM_ATTR = '© OpenStreetMap contributors (ODbL). Place, query and date of
   const g2 = Graph.fromClassic(o.graph);
   for (const s of g2.segments) s.oneWay = false;
   const A = g2.points[pointIndexAt(g2, start.center)];
+  // the route is chosen at the classic width: the loop finder's shortcut check scales with the width, and
+  // at 125 it let through a loop with a hairpin the AI gets stuck in (2026-12-27); this keeps the proven loop
   const loop = findLoop(g2, A, o.roadWidth || 100);
   emit(
     serializeMap({
@@ -146,10 +146,10 @@ const OSM_ATTR = '© OpenStreetMap contributors (ODbL). Place, query and date of
         attribution: OSM_ATTR,
         created: CREATED,
       },
-      params: classicParams(o),
+      params,
       graph: g2,
       track: { type: 'circuit', laps: 2, waypoints: loop.map((p) => g2.points.indexOf(p)) },
-      world: new World(g2).decorFromJSON(decor),
+      world: new World(g2, params).decorFromJSON(decor),
     }),
   );
 }
@@ -273,7 +273,7 @@ function syntheticMap({ id, name, description, points, roadWidth, laps, seed }) 
   }
   for (let x = -half; x < 0; x += 300) pts.push([x, R]);
   // reversed so that point 0 (the start line) is on the main straight at x = -300
-  emit(syntheticMap({ id: 'oval-raceway', name: 'Oval Raceway', description: 'Fast beginner oval: two long straights and two wide turns.', points: pts.reverse().map(([x, y]) => [x, y]), roadWidth: 170, laps: 3, seed: 11 }), { difficulty: 'easy' });
+  emit(syntheticMap({ id: 'oval-raceway', name: 'Oval Raceway', description: 'Fast beginner oval: two long straights and two wide turns.', points: pts.reverse().map(([x, y]) => [x, y]), roadWidth: 200, laps: 3, seed: 11 }), { difficulty: 'easy' });
 }
 
 {
@@ -285,7 +285,7 @@ function syntheticMap({ id, name, description, points, roadWidth, laps, seed }) 
     const r = 1900 + 420 * Math.sin(5 * t);
     pts.push([r * Math.cos(t), r * Math.sin(t)]);
   }
-  emit(syntheticMap({ id: 'serpentine', name: 'Serpentine', description: 'Flowing five-lobe circuit with alternating fast sweepers and tighter corners.', points: pts, roadWidth: 150, laps: 2, seed: 23 }), { difficulty: 'medium' });
+  emit(syntheticMap({ id: 'serpentine', name: 'Serpentine', description: 'Flowing five-lobe circuit with alternating fast sweepers and tighter corners.', points: pts, roadWidth: 180, laps: 2, seed: 23 }), { difficulty: 'medium' });
 }
 
 {
@@ -298,7 +298,7 @@ function syntheticMap({ id, name, description, points, roadWidth, laps, seed }) 
     const t = Math.PI / 4 + (i / N) * Math.PI * 2;
     pts.push([1900 * Math.sin(t), 1100 * Math.sin(t) * Math.cos(t) * 2]);
   }
-  emit(syntheticMap({ id: 'figure-eight', name: 'Figure Eight', description: 'A crossover circuit: watch for traffic at the crossing.', points: pts, roadWidth: 150, laps: 2, seed: 37 }), { difficulty: 'medium' });
+  emit(syntheticMap({ id: 'figure-eight', name: 'Figure Eight', description: 'A crossover circuit: watch for traffic at the crossing.', points: pts, roadWidth: 180, laps: 2, seed: 37 }), { difficulty: 'medium' });
 }
 
 const order = ['oval-raceway', 'serpentine', 'figure-eight', 'hilltop-sprint', 'city-circuit', 'city-sprint'];

@@ -165,6 +165,14 @@ At the time of this entry, everything was in the working tree and **not committe
 - **Decision records:** D-009 added, P-021 marked replaced, Q-13 answered.
 - **The owner approved the design:** "nothing is visual for now right?" (answered: right, nothing in the game has changed yet), then "right go ahead, i approve". Three small corrections found while reading the code went into the design: speed already shows in km/h; the graphics options stay on the race set-up screen; spinning and steering wheels, brake lights and the wider view at speed already exist.
 - **Wrote the build plan:** [blueprint/2026-12-27-visual-overhaul-plan.md](blueprint/2026-12-27-visual-overhaul-plan.md), 18 tasks in 4 phases (roads, screens, 3D part 1, 3D part 2). The commit question is unanswered, so the plan saves a snapshot outside the repository before each phase instead of committing.
+- **Building started** with the owner's "okay works wtv is the best" (the plan, built in this session). That answer didn't clearly say yes to commits, so instead of committing, a snapshot of all changes is saved before each phase in `C:\Users\shivam.thakur\Projects\hgrc-snapshots\` (phase 1: `2026-12-27-phase-1`).
+- **Roads widened (plan Task 1):**
+  - The new widths are 200 / 180 / 180 on the race circuits and 125 on the city and hilltop maps; a new editor map starts at 140.
+  - Buildings and trees are now generated around the wider roads.
+  - The first rebuild picked a different City Circuit loop with a hairpin where most AI cars didn't finish. Choosing the loop at the old width fixed it.
+  - Two browser tests were made to wait for race time instead of real time, because the machine was busy.
+  - Details: [running-and-testing.md §4c](running-and-testing.md#4c-what-was-verified-on-2026-12-27-visual-overhaul-d-009).
+
 
 ### Evidence
 - `npm run docs:check`: all links resolve. `[RUNTIME]`

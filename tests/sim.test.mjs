@@ -122,6 +122,14 @@ test('AI finishes a race on every bundled circuit, hard beats easy', () => {
   }
 });
 
+test('AI finishes both bundled sprints', () => {
+  for (const id of ['city-sprint', 'hilltop-sprint']) {
+    const { race, ticks } = aiRace(id, 5);
+    assert.equal(race.phase, 'finished', `${id} finished in ${ticks / 60}s`);
+    assert.ok(race.results().filter((r) => r.finished).length >= 5, id);
+  }
+});
+
 test('race: countdown, GO, laps, finish order and results', () => {
   const { race } = aiRace('oval-raceway', 11, 3);
   const res = race.results();

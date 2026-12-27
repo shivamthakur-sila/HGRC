@@ -126,3 +126,22 @@ test('OSM import: one-way only from real tags (KI-14), bad data is skipped', () 
   assert.ok(Math.abs(Math.abs(north.y - south.y) - 1110) < 5, '0.001 deg latitude is about 111 m = 1110 units');
   assert.throws(() => parseOsm({ foo: 1 }), /elements/);
 });
+
+// D-009 (2026-12-27): roads about 20% wider; decor placed around the wider roads
+const WIDTH = { 'city-circuit': 125, 'city-sprint': 125, 'hilltop-sprint': 125, serpentine: 180, 'figure-eight': 180, 'oval-raceway': 200 };
+test('bundled maps use the widened roads (D-009)', () => {
+  for (const m of index.maps) assert.equal(readMap(m.file).params.roadWidth, WIDTH[m.id], m.id);
+});
+
+test('no building stands on a road of its own map', () => {
+  for (const m of index.maps) {
+    const loaded = loadMap(readMap(m.file), { generateDecor: false });
+    const half = loaded.params.roadWidth / 2;
+    for (const b of loaded.world.buildings) {
+      const pts = b.base.points;
+      const c = new Point(pts.reduce((s, p) => s + p.x, 0) / pts.length, pts.reduce((s, p) => s + p.y, 0) / pts.length);
+      const d = Math.min(...loaded.graph.segments.map((s) => s.distanceToPoint(c)));
+      assert.ok(d > half, `${m.id}: building centre ${d.toFixed(0)} from a road (half width ${half})`);
+    }
+  }
+});

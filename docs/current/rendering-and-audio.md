@@ -108,7 +108,7 @@ One perspective camera per followed car, near plane 2, far plane 20,000 ([view3d
 
 - Pixel ratio is the smaller of the screen's `devicePixelRatio` and the cap ([view3d.js:286-293](../../src/render/view3d.js#L286-L293)). Low draws below screen resolution even on a 1× display.
 - Geometry, materials, textures, lights (apart from shadows), the far plane and the scene contents are the same at every level.
-- The tree cap takes the first trees in the file, not the nearest. On the bundled maps only Low changes anything: the two city maps have 500 trees, so Low draws 250. The others have at most 192.
+- The tree cap takes the first trees in the file, not the nearest. On the bundled maps only Low changes anything: the two city maps have 467 trees, so Low draws 250. The others have at most 155 (maps rebuilt with wider roads on 2026-12-27).
 - The player picks the level. It is not chosen automatically.
 
 ### 2.8 Split screen
@@ -150,7 +150,7 @@ Hand tracking itself is described in [controls.md](controls.md).
 - `[RUNTIME]` City Circuit with 5 AI cars rendered with **about 175 draw calls and about 132,000 triangles** per frame, under SwiftShader software rendering, in headless Chrome. The quality level was the default (Medium) `[INFERRED]`.
 - `[INFERRED]` where that comes from:
   - Draw calls are mostly car parts: 6 cars × 13 meshes, drawn again for the shadow map.
-  - Triangles are mostly trees: 500 trees × about 104 triangles, drawn again for the shadow map.
+  - Triangles are mostly trees: 500 trees × about 104 triangles, drawn again for the shadow map. (Measured before 2026-12-27; since the rebuild the city maps have 467 trees, and the smoke run that day reported about 124,900 triangles.)
 - Roads, dashes, barriers, building walls and roofs are each one merged mesh. That keeps draw calls low, but the camera's view-frustum culling can only skip a whole mesh, so the whole map's roads are always sent to the GPU. `[INFERRED]`
 - Frame rates on real GPUs and phones were **not measured** `[UNKNOWN]`.
 

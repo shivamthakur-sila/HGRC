@@ -386,7 +386,9 @@ async function main() {
       await page.waitFor(`window.__hgrc.session && window.__hgrc.session.race.phase === 'racing'`, 20000, 'GO');
       await page.key('KeyW', 'keyDown');
       await page.key('ArrowUp', 'keyDown');
-      await sleep(3000);
+      // 3 s of race time, not wall time: a busy machine renders slowly and the race runs slower (2026-12-27)
+      const t0 = await page.eval('window.__hgrc.session.race.time');
+      await page.waitFor(`window.__hgrc.session.race.time > ${t0 + 3}`, 60000, '3 s of race time');
       await page.key('KeyW', 'keyUp');
       await page.key('ArrowUp', 'keyUp');
       const st = await page.eval(`(() => { const r = window.__hgrc.session.race; return { p1: Math.round(r.byId.get('P1').progress), p2: Math.round(r.byId.get('P2').progress), views: window.__hgrc.session.players.length }; })()`);
@@ -646,7 +648,9 @@ async function main() {
       await guest.waitFor(`window.__hgrc.session && window.__hgrc.session.role === 'client' && window.__hgrc.session.race.phase === 'racing'`, 10000, 'guest racing');
       await guest.send('Target.activateTarget', { targetId: guest.targetId }).catch(() => {});
       await guest.key('ArrowUp', 'keyDown');
-      await sleep(3000);
+      // 3 s of race time on the host, not wall time (see the split-screen case)
+      const h0 = await host.eval('window.__hgrc.session.race.time');
+      await host.waitFor(`window.__hgrc.session.race.time > ${h0 + 3}`, 60000, '3 s of host race time');
       const hostView = await host.eval(`(() => { const r = window.__hgrc.session.race; return r.cars.map(c => ({ id: c.id, kind: c.kind, progress: Math.round(c.progress) })); })()`);
       const guestView = await guest.eval(`(() => { const s = window.__hgrc.session; const r = s.race; return { me: s.players[0].carId, cars: r.cars.map(c => ({ id: c.id, kind: c.kind, x: Math.round(c.x), progress: Math.round(c.progress) })) }; })()`);
       shots.push(await guest.shot('online-guest.png'));

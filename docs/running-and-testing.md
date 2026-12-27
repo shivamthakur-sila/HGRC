@@ -117,6 +117,19 @@ History of these runs (all `[RUNTIME]`):
 2. Next run: the gamepad's reset check failed on speed (the car had only reached 26 units/s, the check wanted 60) although Y had reset it. The reset checks now look for the 2 s "ghost" time that only a reset sets.
 3. The test of choosing a mode early failed with `state.builtin is not iterable`, the same error first seen while testing the hand recorder. After the fix ([current/known-issues.md](current/known-issues.md#3b-found-and-fixed-on-2026-12-26)) it passed, and the full run passed 17 of 17.
 
+## 4c. What was verified on 2026-12-27 (visual overhaul, D-009)
+
+Work follows [blueprint/2026-12-27-visual-overhaul-plan.md](blueprint/2026-12-27-visual-overhaul-plan.md). Results are added here task by task.
+
+**Wider roads (plan Task 1):**
+- `npm test`: 46 of 46 passed. `[RUNTIME]` The three new tests check the new widths, check that no building centre stands on a road, and check that AI cars finish both sprints.
+- The first rebuild made a different City Circuit loop (8,687 units). On it, only 2 to 4 of 6 AI cars finished (seeds 3, 5 and 7), and the existing test "AI finishes a race on every bundled circuit" failed. The loop is now chosen at the classic width, as before ([current/maps-and-editor.md §5.2](current/maps-and-editor.md#52-how-scriptsbuild-mapsmjs-builds-them)). With that, 6 of 6 AI cars finished every seed in about 56 s. `[RUNTIME]`
+- Browser smoke test: 17 of 17 passed on the fourth run. `[RUNTIME]`
+  - Two earlier full runs failed different cases: split screen, and online guest input. Run alone, those cases passed with wide margins.
+  - The machine was busy at the time: about 39% CPU from programs outside the test, including the owner's own Chrome and a remote-desktop app. Under SwiftShader the races advanced about 1 s of race time in 3 s of real time.
+  - Both cases now wait for 3 s of race time instead of 3 s of real time. The rebuilt maps have the same or fewer buildings and trees than before, so the change didn't make drawing heavier. `[RUNTIME]`
+- Screenshots: [City Circuit, 3D](evidence/2026-12-27-roads/city-circuit-3d.png), [Oval, 2D](evidence/2026-12-27-roads/oval-2d.png), [Serpentine, split screen](evidence/2026-12-27-roads/serpentine-split-3d.png).
+
 ## 5. Manual checks (not yet done by a person)
 
 Do these on real hardware and record the date and result in [JOURNEY.md](JOURNEY.md).

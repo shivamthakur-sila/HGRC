@@ -18,7 +18,7 @@ const ed = {
   ready: false,
   tool: 'graph',
   graph: new Graph(),
-  params: { ...DEFAULT_PARAMS, roadWidth: 120 },
+  params: { ...DEFAULT_PARAMS, roadWidth: 140 },
   world: null,
   markings: [],
   waypoints: [], // Point references
@@ -158,7 +158,7 @@ function readForm() {
   ed.meta.source = $('m-source').value.trim();
   ed.type = $('t-type').value;
   ed.laps = Math.max(1, Math.min(20, Number($('t-laps').value) || 3));
-  const w = Math.max(60, Math.min(400, Number($('p-width').value) || 120));
+  const w = Math.max(60, Math.min(400, Number($('p-width').value) || 140));
   $('t-laps-row').hidden = ed.type !== 'circuit';
   if (w !== ed.params.roadWidth) {
     ed.params.roadWidth = w;
@@ -409,7 +409,7 @@ $('ed-new').addEventListener('click', () => {
   ed.waypoints = [];
   ed.meta = { name: 'My track', description: '', author: '', license: '', attribution: '', source: 'HGRC editor' };
   ed.id = null;
-  ed.params = { ...DEFAULT_PARAMS, roadWidth: 120 };
+  ed.params = { ...DEFAULT_PARAMS, roadWidth: 140 };
   ed.decorStale = false;
   fillForm();
   changed({ decor: false });
@@ -550,7 +550,7 @@ $('osm-go').addEventListener('click', () => {
     ed.waypoints = [];
     ed.markings = [];
     ed.id = null;
-    ed.params = { ...DEFAULT_PARAMS, roadWidth: 100 };
+    ed.params = { ...DEFAULT_PARAMS, roadWidth: 125 };
     // a new map: keep only the author from the previous one
     ed.meta = { name: 'OSM map', description: '', author: ed.meta.author || '', created: new Date().toLocaleDateString('sv-SE'), source: 'OpenStreetMap (Overpass API)', license: 'ODbL 1.0', attribution: '© OpenStreetMap contributors' };
     ed.world = new World(ed.graph, ed.params);
