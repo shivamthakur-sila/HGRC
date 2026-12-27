@@ -9,7 +9,7 @@
 
 | ID | Issue | Evidence | Severity |
 |---|---|---|---|
-| KI-28 | **Hand steering has never been used by a person.** Gesture thresholds (fist curl 0.75, pinch 0.33/0.45, push 1.05/0.93), steering feel, delay, arm fatigue and tracking in poor light are all unconfirmed. Every automated check used Chrome's fake camera, a test pattern with no hands in it. | `[UNKNOWN]`. See [controls.md](controls.md) and the manual checks in [../running-and-testing.md](../running-and-testing.md#5-manual-checks-not-yet-done-by-a-person). | High (the core feature) |
+| KI-28 | **Hand steering has hardly been tried by a person.** On 2026-12-26 the owner tried the two-hand wheel and first reported "two hand wheel isnt proper, its only taking right", then "now its fine", with no steering code changed. The cause is `[UNKNOWN]`: no recording was made ([`?handlog`](controls.md#613-recording-hand-data-for-debugging)). Gesture thresholds (fist curl 0.75, pinch 0.33/0.45, push 1.05/0.93), steering feel, delay, arm fatigue and tracking in poor light are all unconfirmed. Every automated check used Chrome's fake camera, a test pattern with no hands in it. | `[UNKNOWN]`. See [controls.md](controls.md) and the manual checks in [../running-and-testing.md](../running-and-testing.md#5-manual-checks-not-yet-done-by-a-person). | High (the core feature) |
 | KI-29 | Two-hand mode picks the **two largest hands** in every frame and doesn't lock on to the player. A bystander's bigger hand can take over the wheel. | `[CODE]` [handSteering.js](../../src/input/hands/handSteering.js) (`#select`) | Medium |
 | KI-30 | Two players sharing one camera get **2 tracked hands in total**. If one of them raises a second hand, the other can lose theirs. | `[CODE]` `makeInputs` in [app.js](../../src/game/app.js) | Medium |
 | KI-31 | Hand detection runs **on the main thread**. Slow frames (about 250–550 ms in headless Chrome) block drawing. Below about 4 fps the race also runs slower than real time, because a frame's time step is capped at 0.25 s. | `[RUNTIME]` frame times in [../evidence/2026-12-23-smoke.json](../evidence/2026-12-23-smoke.json). `[CODE]` [handTracker.js](../../src/input/hands/handTracker.js), [session.js](../../src/game/session.js). Real hardware `[UNKNOWN]`. | Medium |
@@ -31,10 +31,11 @@
 | KI-47 | **Before any public release:** HGRC has no `LICENSE`; the classic course code's licence (and so that of the ported `src/` files) is unchecked; the hand model is probably Apache-2.0, but that comes from a third-party copy and is not confirmed from Google's own model card. | [../provenance.md](../provenance.md#6-to-do-before-any-public-release-proposed) | High for release, none for local use |
 | KI-48 | Two OpenStreetMap imports saved without renaming both get the id `osm-map`, so the second replaces the first in "my maps". | `[INFERRED]` from [editor.js](../../src/editor/editor.js) and [storage.js](../../src/game/storage.js); not tried | Low |
 | KI-49 | A TURN password entered in Settings is stored in plain text in the browser's localStorage and shown in the Settings field. | `[CODE]` [storage.js](../../src/game/storage.js), [index.html](../../index.html) | Low (TURN not set up by default) |
+| KI-50 | The hand check asks the player to hold their hands "as if holding a steering wheel". Gripping an imaginary wheel naturally makes fists, and two fists brake, then reverse (and while reversing, the car's nose turns the opposite way to the wheel). A player who grips may find the car won't go. | `[INFERRED]` from [index.html:79](../../index.html#L79), the help text and [§6.6 of controls.md](controls.md#66-gestures); not yet seen with a person. It may explain the owner's report in KI-28, but there is no evidence of that. | Medium |
 
 ## 2. Not verified (no evidence either way)
 
-Real webcams with real hands, phones (tilt and touch, iOS permission), gamepads, Safari and Firefox, frame rates on real GPUs, audio by ear, online play between two devices, LAN play over HTTPS, STUN/TURN, more than two online players, and packet loss. `[UNKNOWN]`. The manual checklist is in [../running-and-testing.md](../running-and-testing.md#5-manual-checks-not-yet-done-by-a-person).
+Real webcams with real hands (one short try by the owner, KI-28), phones (tilt and touch, iOS permission), gamepads (the gamepad, touch and tilt code is checked with simulated devices since 2026-12-26), Safari and Firefox, frame rates on real GPUs, audio by ear, online play between two devices, LAN play over HTTPS, STUN/TURN, more than two online players, and packet loss. `[UNKNOWN]`. The manual checklist is in [../running-and-testing.md](../running-and-testing.md#5-manual-checks-not-yet-done-by-a-person).
 
 ## 3. Found and fixed on 2026-12-23
 
@@ -63,6 +64,14 @@ Kept as history. Evidence: the tests named, `npm test` (42/42) and the final smo
 | Maps | A loaded map with a bundled map's id was hidden; the lap choice carried over to other maps; marking fields weren't fully checked; OpenStreetMap import kept the previous map's name and dates; large imports could overflow `Math.min(...)` | `-custom` id; laps remembered per map; stricter validation; fresh metadata; bounds by loop |
 | Settings | Player 1 defaulted to the keyboard, contrary to P-017 | Player 1 defaults to hands |
 | Text and settings | The in-app help described the old one-hand gestures; the online quit menu told the host the computer would take over (the race ends for everyone); a stray `%` in a TURN login threw an error | Help and menu text corrected; `%` kept as typed (unit test) |
+
+## 3b. Found and fixed on 2026-12-26
+
+Evidence: the smoke test named below failed before the fix with this error and passed after it; full run 17 of 17 ([../evidence/2026-12-26-smoke.json](../evidence/2026-12-26-smoke.json)).
+
+| Area | What was wrong | Fix |
+|---|---|---|
+| Menu | Choosing a mode in the first moment after the page opened, before `maps/index.json` had arrived, threw `TypeError: state.builtin is not iterable`, and the set-up screen didn't open | The bundled list starts empty, and the saved map choice is kept until it arrives; the map list and the laps choice are drawn again when it comes ([app.js:80-100](../../src/game/app.js#L80-L100)). Smoke test "menu: choosing a mode before the map list has arrived works", with the network slowed by 1.5 s |
 
 ## 4. Classic issues in the new app
 

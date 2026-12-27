@@ -37,6 +37,7 @@ const isHands = (c) => c === 'hands' || c.startsWith('hand-');
 const state = {
   settings: loadSettings(),
   maps: [],
+  builtin: null, // bundled maps, once maps/index.json has arrived (loadMapIndex)
   selected: null,
   mode: 'ai',
   session: null,
@@ -86,12 +87,15 @@ async function loadMapIndex() {
     $('setup-error').textContent = 'Could not load maps/index.json. Start the game with "npm start" (see README).';
   }
   refreshMaps();
+  fillLaps(); // the set-up screen may already be open
 }
 
 function refreshMaps() {
   const custom = listCustomMaps().map((d) => ({ id: d.id, name: d.meta.name, description: d.meta.description || 'Custom map', type: d.track.type, laps: d.track.laps || 1, custom: true, data: d, attribution: d.meta.attribution || '' }));
-  state.maps = [...state.builtin, ...custom];
-  if (!state.maps.find((m) => m.id === state.settings.mapId)) state.settings.mapId = state.maps[0]?.id;
+  // a mode can be chosen before the bundled maps arrive: list the custom ones until then (the
+  // list is drawn again when they come) and keep the saved choice
+  state.maps = [...(state.builtin || []), ...custom];
+  if (state.builtin && !state.maps.find((m) => m.id === state.settings.mapId)) state.settings.mapId = state.maps[0]?.id;
   renderMapList();
 }
 
@@ -352,6 +356,8 @@ async function prepareInputs(controls, { screen, then }) {
     status.textContent = e.message;
     return;
   }
+  // debug: ?handlog records the hand points for replaying steering problems (handLog.js)
+  if (new URLSearchParams(location.search).has('handlog')) import('../input/hands/handLog.js').then((m) => m.startHandLog(tracker, handInputs.map((i) => i.steering)));
   const canvas = $('calib-canvas');
   const ctx = canvas.getContext('2d');
   const loop = () => {

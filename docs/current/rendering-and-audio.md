@@ -121,7 +121,7 @@ One perspective camera per followed car, near plane 2, far plane 20,000 ([view3d
 - `View3D` draws the scene once per player into that player's rectangle, using `setViewport` and `setScissor` (the scissor test is on only with more than one view) and each player's own camera ([view3d.js:338-356](../../src/render/view3d.js#L338-L356)).
 - The sun moves over each player's car before their view is drawn. three.js redraws the shadow map on every render call by default, so shadows are drawn twice per frame in split screen. `[CODE]`
 - `View2D` clips each view to its rectangle on the same canvas.
-- Mirror AR is not offered in split screen ([app.js:192](../../src/game/app.js#L192)).
+- Mirror AR is not offered in split screen ([app.js:196](../../src/game/app.js#L196)).
 - At 1280×720 the top-centre minimap covers the second player's name label (visible in the screenshot; [app.css:75](../../styles/app.css#L75) vs [app.css:93](../../styles/app.css#L93)).
 
 ### 2.9 Mirror AR
@@ -131,10 +131,10 @@ Provisional (P-008: "option A, mirror AR"). It is **not** WebXR: the 3D scene is
 
 *Mirror AR on Oval Raceway, headless Chrome 159 with Chrome's fake camera (the green background is the fake video, stretched to cover the screen), 2026-12-23, smoke test. The road, barriers, start line and cars are drawn over the camera image. The fake video shows no hands, so the "Hands lost" pause dialog is on screen (see [controls.md](controls.md)).* `[RUNTIME]`
 
-**When it is used** ([app.js:431](../../src/game/app.js#L431)): the "Mirror AR" box is ticked, the view is 3D, there is exactly one local player, that player steers with hands, and the hand tracker has a camera video. If any condition fails, the race runs without AR and without a notice. `[CODE]`
+**When it is used** ([app.js:437](../../src/game/app.js#L437)): the "Mirror AR" box is ticked, the view is 3D, there is exactly one local player, that player steers with hands, and the hand tracker has a camera video. If any condition fails, the race runs without AR and without a notice. `[CODE]`
 
 **How it works:**
-- The tracker's `<video>` element is moved into `#ar-layer`, behind the race canvas, stretched to cover the screen and mirrored with CSS `scaleX(-1)` ([app.js:432-441](../../src/game/app.js#L432-L441), [app.css:65-67](../../styles/app.css#L65-L67), [index.html:96-100](../../index.html#L96-L100)).
+- The tracker's `<video>` element is moved into `#ar-layer`, behind the race canvas, stretched to cover the screen and mirrored with CSS `scaleX(-1)` ([app.js:438-447](../../src/game/app.js#L438-L447), [app.css:65-67](../../styles/app.css#L65-L67), [index.html:96-100](../../index.html#L96-L100)).
 - `View3D` is created with `ar: true`: a transparent canvas and clear colour; no sky, fog, ground, buildings, trees or gantries. Roads, dashes, barriers, start lines, cars and pickups are drawn.
 - Hand landmarks are drawn each frame on `#ar-hands`, a canvas above the 3D view, without the video ([session.js:161](../../src/game/session.js#L161)). Its size is set from the window once, when the race starts, and isn't updated on resize. `[CODE]`
 - The HUD's small hand preview is turned off in AR ([session.js:78](../../src/game/session.js#L78)).
@@ -210,7 +210,7 @@ Where and when:
 | Flash white-out | A white layer whose opacity follows the Flash effect, updated every frame ([hud.js:87](../../src/ui/hud.js#L87)) |
 
 - Text is rewritten at most every 66 ms, about 15 times a second ([hud.js:82-83](../../src/ui/hud.js#L82-L83)).
-- There is no live leaderboard; the full results table appears after the race ([app.js:483-524](../../src/game/app.js#L483-L524)).
+- There is no live leaderboard; the full results table appears after the race ([app.js:489-530](../../src/game/app.js#L489-L530)).
 - In split screen the HUD container gets the `split` class, which moves the minimap ([hud.js:51](../../src/ui/hud.js#L51)).
 - The pause button, the pause and "Hands lost" dialog and notices are part of `index.html` and `app.js`, not `Hud`.
 
@@ -218,9 +218,9 @@ Where and when:
 [src/audio/sound.js](../../src/audio/sound.js) synthesises every sound with the Web Audio API. There are no sound files. `[CODE]`
 
 ### 6.1 The user-gesture unlock
-- The app makes one `Sound` object ([app.js:51-54](../../src/game/app.js#L51-L54)). It creates the `AudioContext` on the first `pointerdown` or `keydown` anywhere on the page, and resumes it if the browser suspended it ([sound.js:11-22](../../src/audio/sound.js#L11-L22)).
+- The app makes one `Sound` object ([app.js:52-55](../../src/game/app.js#L52-L55)). It creates the `AudioContext` on the first `pointerdown` or `keydown` anywhere on the page, and resumes it if the browser suspended it ([sound.js:11-22](../../src/audio/sound.js#L11-L22)).
 - Until then every sound call does nothing. Starting a race takes a click or a key press, so audio should be unlocked before the countdown. `[INFERRED]`
-- One context for the whole session, with a master gain set by the Volume setting (default 0.7; [app.js:780](../../src/game/app.js#L780)).
+- One context for the whole session, with a master gain set by the Volume setting (default 0.7; [app.js:786](../../src/game/app.js#L786)).
 
 ### 6.2 Sounds
 

@@ -5,7 +5,7 @@ import { OneEuroFilter } from '../src/input/hands/oneEuro.js';
 import { curl, pinchRatio, palmCenter } from '../src/input/hands/handGeometry.js';
 
 // Synthetic hand: 21 landmarks in normalised image coordinates. `pose` = 'open' | 'fist' | 'pinch'.
-function hand(cx, cy, { size = 0.12, roll = 0, pose = 'open' } = {}) {
+function hand(cx, cy, { size = 0.12, roll = 0, pose = 'open', flip = false } = {}) {
   const pts = [];
   const local = [
     [0, 0.5], // 0 wrist
@@ -25,7 +25,8 @@ function hand(cx, cy, { size = 0.12, roll = 0, pose = 'open' } = {}) {
   if (pose === 'pinch') local[4] = [...local[8]];
   const c = Math.cos(roll);
   const s = Math.sin(roll);
-  for (const [x, y] of local) {
+  for (const [x0, y] of local) {
+    const x = flip ? -x0 : x0; // flip: the other hand, or the back of the hand towards the camera
     const rx = x * c - y * s;
     const ry = x * s + y * c;
     // image x is mirrored for the player (selfie view), so flip x here to keep screen = world
@@ -133,6 +134,33 @@ test('one hand missing in two-hand mode is treated as lost; garbage landmarks ne
   t = feed(st, Array(10).fill(bad), t);
   const o = st.output(t);
   for (const v of [o.steer, o.throttle, o.brake]) assert.ok(Number.isFinite(v));
+});
+
+test('every hand scheme steers left and right by the same amount (wheel; one hand on either side, palm or back)', () => {
+  // turn clockwise (right) and anticlockwise (left) by 20 degrees after calibrating level
+  const both = (st, level, turned) => {
+    st.startCalibration(0);
+    let t = feed(st, Array(40).fill(level));
+    const r = st.output((t = feed(st, Array(30).fill(turned(20)), t)));
+    t = feed(st, Array(30).fill(level), t);
+    const l = st.output((t = feed(st, Array(30).fill(turned(-20)), t)));
+    return { right: r.steer, left: l.steer };
+  };
+  const rad = (deg) => (deg * Math.PI) / 180;
+  const cases = {
+    wheel: both(new HandSteering(), wheel(0), (d) => wheel(d)),
+    wheelFists: both(new HandSteering(), wheel(0, { pose: 'fist' }), (d) => wheel(d, { pose: 'fist' })),
+  };
+  for (const [side, x] of [['left', 0.25], ['right', 0.75], ['any', 0.5]]) {
+    for (const flip of [false, true]) {
+      cases[`one-${side}${flip ? '-flipped' : ''}`] = both(new HandSteering({ scheme: 'one', side }), [hand(x, 0.5, { flip })], (d) => [hand(x, 0.5, { flip, roll: rad(d) })]);
+    }
+  }
+  for (const [name, { right, left }] of Object.entries(cases)) {
+    assert.ok(right > 0.2, `${name}: right turn gave ${right}`);
+    assert.ok(left < -0.2, `${name}: left turn gave ${left}`);
+    assert.ok(Math.abs(right + left) < 0.05, `${name}: not symmetric (${right} / ${left})`);
+  }
 });
 
 test('one-hand mode: knuckle tilt steers; side filter picks the right half of the image', () => {

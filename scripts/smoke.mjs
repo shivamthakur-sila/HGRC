@@ -142,9 +142,13 @@ class Page {
     throw new Error(`${this.name}: timed out waiting for ${label} (last: ${JSON.stringify(last)})`);
   }
   async key(code, type) {
-    const keys = { ArrowUp: [38, 'ArrowUp'], ArrowLeft: [37, 'ArrowLeft'], ArrowRight: [39, 'ArrowRight'], Escape: [27, 'Escape'], KeyW: [87, 'w'] };
-    const [vk, key] = keys[code];
-    await this.send('Input.dispatchKeyEvent', { type, code, key, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });
+    const keys = {
+      ArrowUp: [38, 'ArrowUp'], ArrowDown: [40, 'ArrowDown'], ArrowLeft: [37, 'ArrowLeft'], ArrowRight: [39, 'ArrowRight'], Escape: [27, 'Escape'],
+      KeyW: [87, 'w'], KeyA: [65, 'a'], KeyS: [83, 's'], KeyD: [68, 'd'], KeyR: [82, 'r'], Space: [32, ' ', ' '], Enter: [13, 'Enter', '\r'],
+    };
+    const [vk, key, text] = keys[code];
+    // like a real keyboard, Space and Enter also produce text (that is what activates a focused button)
+    await this.send('Input.dispatchKeyEvent', { type, code, key, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, ...(type === 'keyDown' && text ? { text } : {}) });
   }
   async shot(file) {
     const { data } = await this.send('Page.captureScreenshot', { format: 'png' });
@@ -230,11 +234,36 @@ async function main() {
   const shots = [];
   try {
     const page = await open('main');
+    const expect = (ok, what, data) => {
+      if (!ok) throw new Error(what + ': ' + JSON.stringify(data));
+    };
     await test('menu loads with bundled maps', async () => {
       await page.goto(BASE + '/');
       const n = await page.waitFor('window.__hgrc && window.__hgrc.maps.length', 15000, 'map list');
       shots.push(await page.shot('menu.png'));
       return { maps: n };
+    });
+
+    await test('menu: choosing a mode before the map list has arrived works', async () => {
+      // slow the network so the click lands before maps/index.json does
+      await page.send('Network.emulateNetworkConditions', { offline: false, latency: 1500, downloadThroughput: -1, uploadThroughput: -1 });
+      const before = page.exceptions.length;
+      await page.send('Page.navigate', { url: BASE + '/?early-click' });
+      try {
+        await page.waitFor(`location.search === '?early-click' && !!window.__hgrc && !!document.querySelector('[data-mode=ai]')`, 30000, 'app started');
+        const early = await page.eval(`(() => { const loaded = window.__hgrc.maps.length; document.querySelector('[data-mode=ai]').click(); return { mapsWhenClicked: loaded }; })()`);
+        const after = await page.waitFor(`document.querySelector('#screen-setup.active') && document.querySelectorAll('.map-item').length && { maps: document.querySelectorAll('.map-item').length, chosen: document.querySelector('.map-item[aria-checked=true]')?.dataset.id || null, lapsShown: !document.getElementById('row-laps').hidden }`, 30000, 'set-up with maps');
+        const errors = page.exceptions.slice(before).map((e) => String(e).split('\n')[0]);
+        expect(early.mapsWhenClicked === 0, 'the map list had already arrived: the test did not click early', early);
+        expect(!errors.length && after.maps >= 6 && after.chosen, 'early click', { early, after, errors });
+        const circuit = await page.eval(`window.__hgrc.maps.find((m) => m.id === ${JSON.stringify(after.chosen)})?.type === 'circuit'`);
+        expect(after.lapsShown === circuit, 'laps choice not shown for the chosen circuit', { after, circuit });
+        return { ...early, ...after };
+      } finally {
+        await page.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+        await page.goto(BASE + '/');
+        await page.waitFor('window.__hgrc && window.__hgrc.maps.length', 15000, 'map list');
+      }
     });
 
     const startRace = async (p, { renderer, ai = '3', map = 'oval-raceway', control = 'keyboard', mode = 'ai' }) => {
@@ -366,6 +395,227 @@ async function main() {
       await page.click('#btn-quit');
       if (st.p1 < 100 || st.p2 < 100) throw new Error('a player did not move: ' + JSON.stringify(st));
       return st;
+    });
+
+    // ---- every control: left turns left, right turns right, go, brake/reverse, item, reset ----
+    // Checked on the car in the simulation (car.steer < 0 is left), so the whole path from the
+    // device event to the car is covered. Hands are covered by tests/hands.test.mjs (synthetic
+    // landmarks); the fake camera has no hands.
+    const car = (id = 'P1') => page.eval(`(() => { const c = window.__hgrc.session.race.byId.get('${id}'); return { steer: +c.steer.toFixed(2), speed: Math.round(c.speed), item: c.item, shield: (c.shieldT || 0) > 0, ghost: +c.ghostT.toFixed(2) }; })()`);
+    const giveItem = (id = 'P1') => page.eval(`(() => { const c = window.__hgrc.session.race.byId.get('${id}'); c.item = 'shield'; c.shieldT = 0; return true; })()`);
+    const racing = () => page.waitFor(`window.__hgrc.session && window.__hgrc.session.race.phase === 'racing'`, 20000, 'GO');
+    const quit = async () => {
+      await page.click('#btn-pause');
+      await page.click('#btn-quit');
+    };
+    /** Holds `press()` for `ms`, reads the car, then `release()`s. */
+    const during = async (press, release, ms = 700, id = 'P1') => {
+      await press();
+      await sleep(ms);
+      const c = await car(id);
+      await release();
+      await sleep(250);
+      return c;
+    };
+    const keyHold = (code, ms, id) => during(() => page.key(code, 'keyDown'), () => page.key(code, 'keyUp'), ms, id);
+    /** Holds a brake for 2.5 s and returns the fastest reverse speed seen (the car may back into a wall later). */
+    const reversing = async (press, release) => {
+      await press();
+      let min = Infinity;
+      for (let i = 0; i < 16; i++) {
+        await sleep(160);
+        min = Math.min(min, (await car()).speed);
+      }
+      await release();
+      await sleep(250);
+      return { minSpeed: min };
+    };
+
+    await test('controls: keyboard (arrows and WASD) steers both ways, brakes, reverses, uses items, resets', async () => {
+      await startRace(page, { renderer: '2d', ai: '0' });
+      await racing();
+      const out = {};
+      await page.key('ArrowUp', 'keyDown');
+      await sleep(1500);
+      out.go = await car();
+      out.left = await keyHold('ArrowLeft');
+      out.right = await keyHold('ArrowRight');
+      out.a = await keyHold('KeyA');
+      out.d = await keyHold('KeyD');
+      await page.key('ArrowUp', 'keyUp');
+      out.reverse = await reversing(() => page.key('ArrowDown', 'keyDown'), () => page.key('ArrowDown', 'keyUp'));
+      await giveItem();
+      out.item = await keyHold('Space', 300);
+      await page.key('KeyW', 'keyDown');
+      await sleep(1200);
+      await page.key('KeyW', 'keyUp');
+      out.beforeReset = await car();
+      out.reset = await keyHold('KeyR', 150);
+      // after clicking the on-screen pause button and resuming with Escape, Space/Enter must not reach a button
+      await page.mouse(...(await page.eval(`(() => { const r = document.getElementById('btn-pause').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`)));
+      await page.key('Escape', 'keyDown');
+      await page.key('Escape', 'keyUp');
+      await sleep(200);
+      for (const k of ['Space', 'Enter']) await keyHold(k, 100);
+      out.pausedByKeys = !(await page.eval(`document.getElementById('pause').hidden`));
+      if (out.pausedByKeys) await page.key('Escape', 'keyDown'), await page.key('Escape', 'keyUp');
+      await quit();
+      expect(out.go.speed > 100, 'Up did not accelerate', out);
+      expect(out.left.steer < -0.5 && out.a.steer < -0.5, 'Left / A did not steer left', out);
+      expect(out.right.steer > 0.5 && out.d.steer > 0.5, 'Right / D did not steer right', out);
+      expect(out.reverse.minSpeed < -100, 'Down did not brake and reverse', out);
+      expect(out.item.item === null && out.item.shield, 'Space did not use the item', out);
+      // a reset puts the car back on the road as a 2 s ghost
+      expect(out.beforeReset.ghost < 1 && out.reset.ghost > 1.6, 'R did not reset the car', out);
+      expect(!out.pausedByKeys, 'Space or Enter pressed a focused button', out);
+      return out;
+    });
+
+    await test('controls: split-screen keyboards only move their own car (WASD + Space, arrows + Enter)', async () => {
+      await page.click('[data-mode=split]');
+      await page.waitFor(`document.querySelector('#screen-setup.active')`, 5000);
+      await page.click('.map-item[data-id="oval-raceway"]');
+      await page.set('#opt-renderer', '2d');
+      await page.set('#opt-ai', '0');
+      await page.set('#ctl-0', 'keyboard');
+      await page.set('#ctl-1', 'keyboard');
+      await page.click('#btn-start');
+      await racing();
+      const both = async () => ({ p1: await car('P1'), p2: await car('P2') });
+      const hold2 = async (code, ms = 700) => {
+        await page.key(code, 'keyDown');
+        await sleep(ms);
+        const c = await both();
+        await page.key(code, 'keyUp');
+        await sleep(250);
+        return c;
+      };
+      await page.key('KeyW', 'keyDown');
+      await page.key('ArrowUp', 'keyDown');
+      await sleep(1200);
+      const out = {};
+      out.a = await hold2('KeyA');
+      out.d = await hold2('KeyD');
+      out.left = await hold2('ArrowLeft');
+      out.right = await hold2('ArrowRight');
+      await giveItem('P1');
+      await giveItem('P2');
+      out.space = await hold2('Space', 300);
+      out.enter = await hold2('Enter', 300);
+      await page.key('KeyW', 'keyUp');
+      await page.key('ArrowUp', 'keyUp');
+      out.paused = !(await page.eval(`document.getElementById('pause').hidden`));
+      await quit();
+      expect(out.a.p1.steer < -0.5 && Math.abs(out.a.p2.steer) < 0.2, 'A should steer only player 1 left', out);
+      expect(out.d.p1.steer > 0.5 && Math.abs(out.d.p2.steer) < 0.2, 'D should steer only player 1 right', out);
+      expect(out.left.p2.steer < -0.5 && Math.abs(out.left.p1.steer) < 0.2, 'Left should steer only player 2 left', out);
+      expect(out.right.p2.steer > 0.5 && Math.abs(out.right.p1.steer) < 0.2, 'Right should steer only player 2 right', out);
+      expect(out.space.p1.item === null && out.space.p2.item === 'shield', 'Space should use only player 1 item', out);
+      expect(out.enter.p2.item === null, 'Enter should use player 2 item', out);
+      expect(!out.paused, 'a key opened the pause menu', out);
+      return out;
+    });
+
+    await test('controls: gamepad (stick, D-pad, triggers, A, Y)', async () => {
+      // a fake standard-mapping pad: Chrome headless has none
+      await page.eval(`(() => {
+        const pad = { id: 'smoke pad', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+        window.__pad = pad;
+        window.__padSet = (i, v) => { pad.buttons[i] = { pressed: v > 0.5, value: v }; };
+        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad, null, null, null] });
+        return true;
+      })()`);
+      await startRace(page, { renderer: '2d', ai: '0', control: 'gamepad0' });
+      await racing();
+      const btn = (i, ms) => during(() => page.eval(`window.__padSet(${i}, 1)`), () => page.eval(`window.__padSet(${i}, 0)`), ms);
+      const stick = (x, ms) => during(() => page.eval(`window.__pad.axes[0] = ${x}`), () => page.eval(`window.__pad.axes[0] = 0`), ms);
+      const out = {};
+      await page.eval(`window.__padSet(7, 1)`); // RT
+      await sleep(1500);
+      out.go = await car();
+      out.stickLeft = await stick(-1);
+      out.stickRight = await stick(1);
+      out.stickSmall = await stick(0.08); // inside the dead zone
+      out.padLeft = await btn(14);
+      out.padRight = await btn(15);
+      await page.eval(`window.__padSet(7, 0)`);
+      out.reverse = await reversing(() => page.eval(`window.__padSet(6, 1)`), () => page.eval(`window.__padSet(6, 0)`)); // LT
+      await giveItem();
+      out.item = await btn(0, 300); // A
+      await page.eval(`window.__padSet(12, 1)`); // D-pad up = gas
+      await sleep(1200);
+      await page.eval(`window.__padSet(12, 0)`);
+      out.beforeReset = await car();
+      out.reset = await btn(3, 150); // Y
+      await quit();
+      await page.eval(`delete navigator.getGamepads; true`);
+      expect(out.go.speed > 100, 'RT did not accelerate', out);
+      expect(out.stickLeft.steer < -0.5 && out.padLeft.steer < -0.5, 'stick / D-pad left did not steer left', out);
+      expect(out.stickRight.steer > 0.5 && out.padRight.steer > 0.5, 'stick / D-pad right did not steer right', out);
+      expect(Math.abs(out.stickSmall.steer) < 0.05, 'dead zone', out);
+      expect(out.reverse.minSpeed < -100, 'LT did not brake and reverse', out);
+      expect(out.item.item === null && out.item.shield, 'A did not use the item', out);
+      expect(out.beforeReset.ghost < 1 && out.reset.ghost > 1.6, 'Y did not reset the car', out);
+      return out;
+    });
+
+    await test('controls: touch buttons (auto gas, arrows, BRAKE, ITEM)', async () => {
+      await startRace(page, { renderer: '2d', ai: '0', control: 'touch' });
+      await racing();
+      const centre = (cls) => page.eval(`(() => { const b = document.querySelector('.touch-${cls}'); if (!b || !b.offsetWidth) return null; const r = b.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; return { x, y, onTop: document.elementFromPoint(x, y) === b }; })()`);
+      const buttons = {};
+      for (const k of ['left', 'right', 'brake', 'action', 'gas']) buttons[k] = await centre(k);
+      // real pointer input at the button's position, so hidden or covered buttons fail
+      const down = (cls) => () => page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: buttons[cls].x, y: buttons[cls].y, button: 'left', buttons: 1, clickCount: 1 });
+      const up = (cls) => () => page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: buttons[cls].x, y: buttons[cls].y, button: 'left', buttons: 0, clickCount: 1 });
+      const press = (cls, ms) => during(down(cls), up(cls), ms);
+      expect(Object.values(buttons).every((b) => b && b.onTop), 'a touch button is missing or covered', buttons);
+      await sleep(1500);
+      const out = { buttons };
+      out.go = await car();
+      out.left = await press('left');
+      out.right = await press('right');
+      out.reverse = await reversing(down('brake'), up('brake'));
+      await giveItem();
+      out.item = await press('action', 300);
+      await quit();
+      expect(out.go.speed > 100, 'automatic gas did not accelerate', out);
+      expect(out.left.steer < -0.5, '◀ did not steer left', out);
+      expect(out.right.steer > 0.5, '▶ did not steer right', out);
+      expect(out.reverse.minSpeed < -100, 'BRAKE did not brake and reverse', out);
+      expect(out.item.item === null && out.item.shield, 'ITEM did not use the item', out);
+      return out;
+    });
+
+    await test('controls: phone tilt in portrait and both landscape ways', async () => {
+      const out = {};
+      for (const [name, orientation, axis, sign] of [
+        ['portrait', { type: 'portraitPrimary', angle: 0 }, 'gamma', 1],
+        ['landscape', { type: 'landscapePrimary', angle: 90 }, 'beta', 1],
+        ['landscape-flipped', { type: 'landscapeSecondary', angle: 270 }, 'beta', -1],
+      ]) {
+        await page.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false, screenOrientation: orientation });
+        await startRace(page, { renderer: '2d', ai: '0', control: 'tilt' });
+        await racing();
+        // the first reading is "straight ahead"; tilting the right side down steers right
+        const tilt = (deg) => page.eval(`(() => { const o = { alpha: 0, beta: 20, gamma: 0 }; o.${axis} += ${deg}; window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', o)); return screen.orientation.angle; })()`);
+        await tilt(0);
+        await sleep(1500);
+        const r = { angle: await tilt(0) };
+        r.go = await car();
+        r.right = await during(() => tilt(sign * 20), () => tilt(0));
+        r.left = await during(() => tilt(-sign * 20), () => tilt(0));
+        r.arrowsHidden = await page.eval(`!document.querySelector('.touch-left').offsetWidth`);
+        await quit();
+        out[name] = r;
+      }
+      await page.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+      for (const [name, r] of Object.entries(out)) {
+        expect(r.go.speed > 100, name + ': automatic gas did not accelerate', out);
+        expect(r.right.steer > 0.5 && r.left.steer < -0.5, name + ': tilt did not steer both ways', out);
+        expect(r.arrowsHidden, name + ': arrow buttons still shown while tilt works', out);
+      }
+      return out;
     });
 
     await test('online: host and client in two tabs (WebRTC on this machine)', async () => {

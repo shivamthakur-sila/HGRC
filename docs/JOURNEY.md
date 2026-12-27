@@ -126,6 +126,54 @@ At the time of this entry, everything was in the working tree and **not committe
 - The provisional choices (P-014 to P-024) and Q-01 to Q-17 still need the owner's answers.
 - No project licence chosen (KI-47).
 
+## 2026-12-26: session 3, first hand test by the owner and a check of every control
+- **Who / tool:** Claude Code (an AI coding assistant), the same conversation continued after a context compaction.
+- **Owner messages, in order:** "run this" (with an unrelated Blender script open in the editor), "i meant game", "actually two hand wheel isnt proper, its only taking right. can u fix it", "its not functioning properly" (in answer to a question about what exactly happened), "now its fine. also check for other control".
+- **Timing:** this entry was written at about 16:00 (+0530). When the session started is not recorded.
+- **Not HGRC:** `server/Untitled-1.py` is a Blender script that isn't part of this project. It was run by mistake after "run this", with its output in a folder outside the repository, and the render was stopped. The file is untracked and must not be committed with HGRC.
+
+### Done
+- **The game server was started again** on 127.0.0.1:8080 (the one from 2026-12-23 had stopped with that session) and answered `/api/health`.
+- **First hand test by a person (the owner):**
+  - Reported: the two-hand wheel "isnt proper, its only taking right"; later "now its fine".
+  - Investigated: the steering path from the tracker to the car was read and is symmetric for left and right `[CODE]`. The synthetic-hand tests pass in both directions `[RUNTIME]`.
+  - No steering code was changed between the two reports, and no recording was made, so the cause is **UNKNOWN**. Possible causes, not verified: calibration taken with the hands tilted; an old copy of the page in the browser `[INFERRED]`.
+  - Also noticed `[INFERRED]`, not seen with a person: the hand check says "as if holding a steering wheel", but gripping makes fists, and two fists mean brake, then reverse.
+- **Added a debug recorder,** `?handlog` ([current/controls.md §6.13](current/controls.md#613-recording-hand-data-for-debugging)), so the next steering problem can be recorded and replayed. Checked in headless Chrome; the owner hasn't used it.
+- **Every control was checked** with new smoke tests: keyboard, split-screen keys, a simulated gamepad, touch buttons and simulated tilt (portrait and both landscape orientations). All steer the right way, and their brake, reverse, item and reset actions work. A new unit test checks that every hand scheme turns left and right by the same amount. Details: [running-and-testing.md §4b](running-and-testing.md#4b-what-was-verified-on-2026-12-26).
+- **One bug found and fixed:** choosing a mode before the map list had arrived threw `state.builtin is not iterable` ([current/known-issues.md §3b](current/known-issues.md#3b-found-and-fixed-on-2026-12-26)). A smoke test reproduced it with a slowed network before the fix and passes after it.
+- **Docs:** 129 line links into `app.js`, `smoke.mjs` and `hands.test.mjs` were moved to the new line numbers from the git diff. Each one was checked to point at the same line text as before, and all 133 link labels match their anchors.
+
+### Evidence
+- `npm test`: 43 of 43. `npm run docs:check`: all links resolve. `[RUNTIME]`
+- Full smoke run: 17 of 17 ([evidence/2026-12-26-smoke.json](evidence/2026-12-26-smoke.json)): no uncaught exceptions, no requests to other hosts. `[RUNTIME]`
+
+### Not done, blocked or UNKNOWN
+- Why the wheel misbehaved for the owner (above).
+- Real gamepads, phones and motion sensors are still untried. The smoke test simulates them inside the page.
+- Changes are in the working tree on branch `hand-steering-build`, **not committed**, and nothing was pushed.
+
+## 2026-12-27: session 4, design for a visual overhaul
+- **Who / tool:** Claude Code (an AI coding assistant), the same conversation continued after another context compaction.
+- **Owner messages, in order:** "game is great, lets work on ui and design also widen the road a bit", "yup. also can we do something close to ashpalt", "design and lookwise, realistic graphics" (in answer to what "close to Asphalt" means), "go with whas best" (in answer to a choice of three approaches, with B recommended). Recorded as D-009.
+- **Timing:** not recorded.
+
+### Done
+- **Looked at the starting point** `[CODE]`: road widths per map in `scripts/build-maps.mjs` (100 on the city and hilltop maps, 150 and 170 on the synthetic ones, 120 for a new editor map); the city and hilltop maps take their buildings from the classic saves; the 3D view's quality levels and code-made textures in `src/render/view3d.js`; the screens in `index.html`.
+- **Checked art licences** `[RUNTIME]`, by reading the sources' own licence pages on 2026-12-27: Poly Haven and ambientCG assets are CC0. Poly Haven's terms forbid scraping, so the design fetches only a fixed list of direct links. Nothing was downloaded.
+- **Wrote the design**: [blueprint/2026-12-27-visual-overhaul-design.md](blueprint/2026-12-27-visual-overhaul-design.md). It covers wider roads, one look for every screen, and realistic 3D (approach B: CC0 photo materials and code-built cars). It was read by a reviewer playing the builder before going to the owner.
+- **Decision records:** D-009 added, P-021 marked replaced, Q-13 answered.
+- **The owner approved the design:** "nothing is visual for now right?" (answered: right, nothing in the game has changed yet), then "right go ahead, i approve". Three small corrections found while reading the code went into the design: speed already shows in km/h; the graphics options stay on the race set-up screen; spinning and steering wheels, brake lights and the wider view at speed already exist.
+- **Wrote the build plan:** [blueprint/2026-12-27-visual-overhaul-plan.md](blueprint/2026-12-27-visual-overhaul-plan.md), 18 tasks in 4 phases (roads, screens, 3D part 1, 3D part 2). The commit question is unanswered, so the plan saves a snapshot outside the repository before each phase instead of committing.
+
+### Evidence
+- `npm run docs:check`: all links resolve. `[RUNTIME]`
+
+### Not done, blocked or UNKNOWN
+- **Nothing is built yet.** The plan waits for the owner to choose how it is carried out.
+- The owner's PC was found to have Intel integrated graphics (from the system's own report) `[RUNTIME]`. The game's frame rate on it is **UNKNOWN**: the design makes measuring it the first step.
+- Changes since commit d0486f5 are still **not committed**. The owner was asked whether finished phases may be committed locally and has not answered.
+
 ---
 
 ## Template for new entries

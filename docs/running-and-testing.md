@@ -2,6 +2,7 @@
 
 > Status: sections 1–5 cover the **new app** (built 2026-12-23); section 6 keeps the 2026-12-22 record for the **classic app**. Steps marked `[RUNTIME]` were carried out on the date given; anything else hasn't been tried.
 > Environment for all 2026-12-23 runs: Windows 11 Pro 10.0.26200, Node 24.22.1, Google Chrome 159.0.8154.59 (headless, with Chrome's fake camera; **no real webcam, phone, gamepad or player**).
+> Runs of 2026-12-26: the same machine and Node; Google Chrome 159.0.8154.113 (headless, fake camera; the gamepad and tilt sensor simulated inside the page).
 
 ## 1. Running the new app
 
@@ -55,7 +56,7 @@ What was checked:
 | Command | What it does | Time |
 |---|---|---|
 | `npm test` | Unit tests with `node:test`: geometry and graphs, map format and tracks, car physics and races, AI, hand steering with synthetic hand landmarks, the server and the online input encoding. No browser. | about 2–3 s |
-| `npm run smoke` | Starts the server on 127.0.0.1:8765 and a headless Chrome (fake camera, port 9455), then plays through the app (list in section 4). Results and screenshots go to `.smoke/` (git-ignored). Needs Chrome; set `CHROME=/path/to/chrome` if it isn't found. `ONLY=editor npm run smoke` runs matching tests only. | about 5 min |
+| `npm run smoke` | Starts the server on 127.0.0.1:8765 and a headless Chrome (fake camera, port 9455), then plays through the app (list in section 4). Results and screenshots go to `.smoke/` (git-ignored). Needs Chrome; set `CHROME=/path/to/chrome` if it isn't found. `ONLY=editor npm run smoke` runs matching tests only; tests that use the main page also need the menu test, for example `ONLY=menu,controls`. | about 5 min |
 | `npm run smoke -- --evidence` | The same, and also copies the report to `docs/evidence/<date>-smoke.json` and the screenshots to `docs/screenshots/<date>_*.png` (local date) | about 5 min |
 | `npm run docs:check` | Checks every relative link in `README.md` and `docs/`: the file exists, `#heading` anchors exist, `#L10-L20` line ranges fit in the file | under 1 s |
 
@@ -94,12 +95,34 @@ Other observations from the same run:
 
 **Not verified:** real hands, real webcams, phones, gamepads, Safari and Firefox, sound by ear, real GPUs, two devices online, HTTPS on another device, STUN/TURN. Headless timings are not player-facing performance figures.
 
+## 4b. What was verified on 2026-12-26
+
+**Unit tests:** `npm test`, 43 tests, 43 passed. `[RUNTIME]`
+
+**Browser smoke test:** 17 of 17 passed. Raw report: [evidence/2026-12-26-smoke.json](evidence/2026-12-26-smoke.json). The screenshots of this run stayed in `.smoke/` and weren't copied into the docs. `[RUNTIME]`
+
+The eleven tests of 2026-12-23 passed again. The new ones:
+
+| Test | Observed |
+|---|---|
+| Mode chosen before the map list arrives (network slowed by 1.5 s) | 0 maps at the click; then the set-up screen with 6 maps, Oval Raceway chosen, laps shown; no exceptions |
+| Keyboard | Left/A: front wheels −1; Right/D: +1; ↓ reversed to −129; Space used the item; R reset the car; Space and Enter didn't press the pause button |
+| Split-screen keys | A/D moved only player 1's wheels, ←/→ only player 2's; Space used only player 1's item, Enter player 2's |
+| Gamepad (simulated) | Stick and D-pad: −1 and +1; small stick movement: 0; RT up to about 390 units/s; LT reversed to −129; A used the item; Y reset |
+| Touch buttons | All five on screen and on top; automatic gas; ◀ −1, ▶ +1; BRAKE reversed; ITEM used the item |
+| Tilt (simulated) | Portrait (angle 0), landscape (90) and landscape turned over (270): tilting right gave +0.71 and left −0.71 at 20° (full lock 28°); arrow buttons hidden |
+
+History of these runs (all `[RUNTIME]`):
+1. First run of the five control tests: 5 of 6 with the menu test. The gamepad's reverse check read the speed at the end of a 2.5 s hold; by then the car had backed into the far wall (−4). Sampling showed −129 before the wall. The reverse checks now record the fastest reverse speed during the hold.
+2. Next run: the gamepad's reset check failed on speed (the car had only reached 26 units/s, the check wanted 60) although Y had reset it. The reset checks now look for the 2 s "ghost" time that only a reset sets.
+3. The test of choosing a mode early failed with `state.builtin is not iterable`, the same error first seen while testing the hand recorder. After the fix ([current/known-issues.md](current/known-issues.md#3b-found-and-fixed-on-2026-12-26)) it passed, and the full run passed 17 of 17.
+
 ## 5. Manual checks (not yet done by a person)
 
 Do these on real hardware and record the date and result in [JOURNEY.md](JOURNEY.md).
 
 **Hands (the core feature)**
-- [ ] With a laptop webcam: the hand check finds both hands; turning the "wheel" moves the steering bar the right way; "Calibrate and race" works.
+- [ ] With a laptop webcam: the hand check finds both hands; turning the "wheel" moves the steering bar the right way; "Calibrate and race" works. (2026-12-26: the owner tried the wheel once; see [JOURNEY.md](JOURNEY.md#2026-12-26-session-3-first-hand-test-by-the-owner-and-a-check-of-every-control). If the steering misbehaves, record it with `?handlog`: [current/controls.md §6.13](current/controls.md#613-recording-hand-data-for-debugging).)
 - [ ] In a race: steering feels direct (note the delay); two fists brake and then reverse; a pinch uses an item.
 - [ ] One-hand mode: knuckle tilt steers; fist brakes; pinch uses an item.
 - [ ] Hide your hands for 3 s in a solo race: the race pauses with "Hands lost" and resumes when they're back.
@@ -110,7 +133,7 @@ Do these on real hardware and record the date and result in [JOURNEY.md](JOURNEY
 
 **Other controls and modes**
 - [ ] Split screen with two keyboards, and with two people on one camera (one hand each).
-- [ ] A gamepad (Xbox-style): stick, RT, LT, A, Y.
+- [ ] A gamepad (Xbox-style): stick, RT, LT, A, Y. (A simulated pad passes the smoke test; no real pad has been tried.)
 - [ ] An Android phone over HTTPS (section 2): tilt steers, BRAKE and ITEM work.
 - [ ] An iPhone: the motion permission prompt appears and tilt works (classic KI-05).
 - [ ] Sound: countdown beeps 3-2-1-GO, engine, bumps, pickups.

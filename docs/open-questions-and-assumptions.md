@@ -19,7 +19,7 @@
 | Q-10 | Accounts: guest only, or sign-in? | Phase 4b | Proposal: guest only | Open. Provisional: guest only, no accounts (P-020) |
 | Q-11 | How many AI opponents? (100 today) | Phase 3 | Proposal: 3–7 | Open. Provisional: 0–7, default 5 (P-007) |
 | Q-12 | How old are the players? | Privacy and online safety |  | Open |
-| Q-13 | Graphics art direction: photorealistic, stylised neon, or clean low-poly? | Track G |  | Open. Provisional: clean low-poly, procedural (P-021) |
+| Q-13 | Graphics art direction: photorealistic, stylised neon, or clean low-poly? | Track G |  | **Answered 2026-12-27 (D-009):** realistic, "close to Asphalt", "design and lookwise, realistic graphics". Approach B in [blueprint/2026-12-27-visual-overhaul-design.md](blueprint/2026-12-27-visual-overhaul-design.md). Was provisional: clean low-poly, procedural (P-021) |
 | Q-14 | Target devices and minimum hardware; which test devices are available? | Performance targets, testing |  | Open |
 | Q-15 | 3D engine choice | Track G | three.js / Babylon.js / PlayCanvas; decide after a short trial | Open. Provisional: three.js 0.188.0, no trial of the others (P-022) |
 | Q-16 | What does "HGRC" stand for, and is that the product name? | Naming, branding | `[UNKNOWN]`; the README says "RacingGame" | Open |

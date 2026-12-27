@@ -88,13 +88,14 @@ Line counts are from `wc -l` on 2026-12-23. `src/` holds 39 modules and 7,151 li
 | [hands/handGeometry.js](../../src/input/hands/handGeometry.js) | 84 | Measurements on the 21 landmarks |
 | [hands/handInput.js](../../src/input/hands/handInput.js) | 91 | Input adapter and the hand preview drawing |
 | [hands/oneEuro.js](../../src/input/hands/oneEuro.js) | 38 | One Euro smoothing filter |
+| [hands/handLog.js](../../src/input/hands/handLog.js) | 83 | Debug only: with `?handlog` in the address, records the hand points to a JSON download ([controls.md §6.13](controls.md#613-recording-hand-data-for-debugging)) |
 | **src/render/, src/audio/, src/ui/** | | |
 | [view2d.js](../../src/render/view2d.js) | 362 | Canvas 2D top-down view, the minimap, the fallback when WebGL is missing |
 | [view3d.js](../../src/render/view3d.js) | 599 | three.js view: chase camera, quality levels, split-screen viewports, mirror AR |
 | [sound.js](../../src/audio/sound.js) | 166 | Synthesised Web Audio sound |
 | [hud.js](../../src/ui/hud.js) | 139 | DOM heads-up display per player view |
 | **src/game/** | | |
-| [app.js](../../src/game/app.js) | 809 | Screens, race set-up, inputs, hand check, results, settings, online lobby |
+| [app.js](../../src/game/app.js) | 818 | Screens, race set-up, inputs, hand check, results, settings, online lobby |
 | [session.js](../../src/game/session.js) | 329 | One running race: the loop, rendering, and the host and client roles |
 | [storage.js](../../src/game/storage.js) | 78 | localStorage: settings, custom maps, ghosts |
 | [ghost.js](../../src/game/ghost.js) | 40 | Time-trial ghost recording and playback |
@@ -109,7 +110,7 @@ Line counts are from `wc -l` on 2026-12-23. `src/` holds 39 modules and 7,151 li
 | [server/server.mjs](../../server/server.mjs) | 373 | Static files and the room-code signalling API |
 | [scripts/vendor.mjs](../../scripts/vendor.mjs) | 72 | Copies the libraries and downloads the checked model (section 10) |
 | [scripts/build-maps.mjs](../../scripts/build-maps.mjs) | 307 | Builds `maps/`: converts classic saves, generates the synthetic circuits |
-| [scripts/smoke.mjs](../../scripts/smoke.mjs) | 510 | Browser smoke test (section 11) |
+| [scripts/smoke.mjs](../../scripts/smoke.mjs) | 760 | Browser smoke test (section 11) |
 | [scripts/check-links.mjs](../../scripts/check-links.mjs) | 95 | `npm run docs:check`: checks that linked files exist, heading anchors match, and `#Lx-Ly` ranges are within the file, in README.md and `docs/` |
 | `tests/*.test.mjs` | 720 | Five unit-test files (section 11) |
 | [maps/](../../maps/index.json) | | Six maps, one JSON line each, and `index.json` (82 lines) |
@@ -164,16 +165,16 @@ Notes: `[CODE]`
 
 ## 4. Startup and screen flow
 
-Screens are `<section class="screen">` elements in [index.html](../../index.html): `menu`, `setup`, `calib`, `game`, `results`, `settings` and `help`. `show(id)` makes one active ([app.js:57-62](../../src/game/app.js#L57-L62)). `[CODE]`
+Screens are `<section class="screen">` elements in [index.html](../../index.html): `menu`, `setup`, `calib`, `game`, `results`, `settings` and `help`. `show(id)` makes one active ([app.js:58-63](../../src/game/app.js#L58-L63)). `[CODE]`
 
 ### Startup ([app.js](../../src/game/app.js)) `[CODE]`
-1. `state` is created with the settings from localStorage ([app.js:37-48](../../src/game/app.js#L37-L48)).
-2. **Test hook:** `window.__hgrc = state` ([app.js:49](../../src/game/app.js#L49)). The smoke test reads it, for example to wait until `window.__hgrc.maps.length` is non-zero. It is set in every build, not only under test, so any script on the page can reach the session and the online host or client objects, room tokens included. The CSP allows only same-origin scripts.
-3. The `Sound` object is created. Audio unlocks on the first pointer or key press, because browsers block autoplay ([app.js:51-54](../../src/game/app.js#L51-L54)).
-4. `loadMapIndex()` fetches `maps/index.json` and adds the custom maps from localStorage ([app.js:79-96](../../src/game/app.js#L79-L96)). If the fetch fails, the set-up screen says to start the game with `npm start`.
-5. **Deep link `index.html#map=<id>`** ([app.js:804-812](../../src/game/app.js#L804-L812)). If the id is a known map, it becomes the selected map, the hash is removed with `history.replaceState`, and the set-up screen opens in "Race against AI" mode. The editor's "Test drive" button uses this: it saves the map as a custom map, sets `settings.mapId` and navigates to the link ([editor.js:478-490](../../src/editor/editor.js#L478-L490)).
+1. `state` is created with the settings from localStorage ([app.js:37-49](../../src/game/app.js#L37-L49)).
+2. **Test hook:** `window.__hgrc = state` ([app.js:50](../../src/game/app.js#L50)). The smoke test reads it, for example to wait until `window.__hgrc.maps.length` is non-zero. It is set in every build, not only under test, so any script on the page can reach the session and the online host or client objects, room tokens included. The CSP allows only same-origin scripts.
+3. The `Sound` object is created. Audio unlocks on the first pointer or key press, because browsers block autoplay ([app.js:52-55](../../src/game/app.js#L52-L55)).
+4. `loadMapIndex()` fetches `maps/index.json` and adds the custom maps from localStorage ([app.js:80-100](../../src/game/app.js#L80-L100)). If the fetch fails, the set-up screen says to start the game with `npm start`.
+5. **Deep link `index.html#map=<id>`** ([app.js:810-818](../../src/game/app.js#L810-L818)). If the id is a known map, it becomes the selected map, the hash is removed with `history.replaceState`, and the set-up screen opens in "Race against AI" mode. The editor's "Test drive" button uses this: it saves the map as a custom map, sets `settings.mapId` and navigates to the link ([editor.js:478-490](../../src/editor/editor.js#L478-L490)).
 6. The editor also reads `editor.html#edit=<id>` to open a saved custom map ([editor.js:696](../../src/editor/editor.js#L696)). Nothing in the app links to it.
-7. On `pagehide` (tab closed or reloaded), the page leaves any online room at once ([app.js:600](../../src/game/app.js#L600)); the leave request is sent with `keepalive` ([signaling.js:66-73](../../src/net/signaling.js#L66-L73)).
+7. On `pagehide` (tab closed or reloaded), the page leaves any online room at once ([app.js:606](../../src/game/app.js#L606)); the leave request is sent with `keepalive` ([signaling.js:66-73](../../src/net/signaling.js#L66-L73)).
 
 ### Flow
 ```mermaid
@@ -193,21 +194,21 @@ flowchart LR
 
 | Step | Screen | Driven by | What happens `[CODE]` |
 |---|---|---|---|
-| Menu | `menu` | click handler [app.js:64-76](../../src/game/app.js#L64-L76) | A `data-mode` button opens the set-up for that mode. Going back to the menu leaves any online room and turns the camera off. |
-| Mode set-up | `setup` | `openSetup` [app.js:174-219](../../src/game/app.js#L174-L219) | Split screen has 2 players, others 1. AI opponents: up to 6 (split screen), 4 (online) or 7 (race against AI). Time trial hides the AI and pickup options. Mirror AR is hidden in split screen. |
-| Map pick | `setup` | `renderMapList` [app.js:98-122](../../src/game/app.js#L98-L122), file input [app.js:124-142](../../src/game/app.js#L124-L142), `fillLaps` [app.js:156-172](../../src/game/app.js#L156-L172) | Built-in maps first, then custom maps. A loaded file is validated and its track is built before it is saved as a custom map. If its id matches a bundled map, `-custom` is added to the id so the file isn't hidden behind the bundled map ([app.js:129-130](../../src/game/app.js#L129-L130)). A chosen lap count is remembered for the map it was chosen for (`lapsFor`); other maps start at their own lap count. |
-| Controls | `setup` | player rows in `openSetup`; `readSetup` [app.js:221-240](../../src/game/app.js#L221-L240) | Saves the settings. By default player 1 uses hands and player 2 the keyboard (section 8). If both split-screen players chose a hand control, they become "one hand, left half" and "one hand, right half" of one camera. |
-| Start | `setup` | [app.js:242-261](../../src/game/app.js#L242-L261) | Builds the race config and calls `prepareInputs`. |
-| Inputs | | `makeInputs` [app.js:264-289](../../src/game/app.js#L264-L289) | One input object per player. Hand controls share one tracker. |
-| Hand check | `calib` | `prepareInputs` [app.js:297-376](../../src/game/app.js#L297-L376) | Only when a hand control is used. Loads the model, opens the camera and shows a live preview. "Calibrate and race" starts calibration and starts the race once it has finished: at least 1 s, at most about 3.5 s ([app.js:330-344](../../src/game/app.js#L330-L344)). "Use keyboard instead" swaps every hand control for the keyboard. "Back" turns the camera off ([app.js:318-322](../../src/game/app.js#L318-L322)). |
-| Race | `game` | `startLocal` [app.js:409-426](../../src/game/app.js#L409-L426) → `buildRace` [app.js:396-407](../../src/game/app.js#L396-L407) → `runSession` [app.js:428-465](../../src/game/app.js#L428-L465) | Entrants are AI cars first, humans at the back of the grid. The seed comes from `crypto.getRandomValues`. A `GameSession` runs the race. |
-| Results | `results` | `endRace` [app.js:483-524](../../src/game/app.js#L483-L524) | Shown 2.2 s after the race ends ([session.js:167-170](../../src/game/session.js#L167-L170)). In a time trial, the ghost is saved when it beats the stored one. "Race again": [app.js:526-541](../../src/game/app.js#L526-L541). |
+| Menu | `menu` | click handler [app.js:65-77](../../src/game/app.js#L65-L77) | A `data-mode` button opens the set-up for that mode. Going back to the menu leaves any online room and turns the camera off. |
+| Mode set-up | `setup` | `openSetup` [app.js:178-223](../../src/game/app.js#L178-L223) | Split screen has 2 players, others 1. AI opponents: up to 6 (split screen), 4 (online) or 7 (race against AI). Time trial hides the AI and pickup options. Mirror AR is hidden in split screen. |
+| Map pick | `setup` | `renderMapList` [app.js:102-126](../../src/game/app.js#L102-L126), file input [app.js:128-146](../../src/game/app.js#L128-L146), `fillLaps` [app.js:160-176](../../src/game/app.js#L160-L176) | Built-in maps first, then custom maps. A loaded file is validated and its track is built before it is saved as a custom map. If its id matches a bundled map, `-custom` is added to the id so the file isn't hidden behind the bundled map ([app.js:133-134](../../src/game/app.js#L133-L134)). A chosen lap count is remembered for the map it was chosen for (`lapsFor`); other maps start at their own lap count. |
+| Controls | `setup` | player rows in `openSetup`; `readSetup` [app.js:225-244](../../src/game/app.js#L225-L244) | Saves the settings. By default player 1 uses hands and player 2 the keyboard (section 8). If both split-screen players chose a hand control, they become "one hand, left half" and "one hand, right half" of one camera. |
+| Start | `setup` | [app.js:246-265](../../src/game/app.js#L246-L265) | Builds the race config and calls `prepareInputs`. |
+| Inputs | | `makeInputs` [app.js:268-293](../../src/game/app.js#L268-L293) | One input object per player. Hand controls share one tracker. |
+| Hand check | `calib` | `prepareInputs` [app.js:301-382](../../src/game/app.js#L301-L382) | Only when a hand control is used. Loads the model, opens the camera and shows a live preview. "Calibrate and race" starts calibration and starts the race once it has finished: at least 1 s, at most about 3.5 s ([app.js:334-348](../../src/game/app.js#L334-L348)). "Use keyboard instead" swaps every hand control for the keyboard. "Back" turns the camera off ([app.js:322-326](../../src/game/app.js#L322-L326)). |
+| Race | `game` | `startLocal` [app.js:415-432](../../src/game/app.js#L415-L432) → `buildRace` [app.js:402-413](../../src/game/app.js#L402-L413) → `runSession` [app.js:434-471](../../src/game/app.js#L434-L471) | Entrants are AI cars first, humans at the back of the grid. The seed comes from `crypto.getRandomValues`. A `GameSession` runs the race. |
+| Results | `results` | `endRace` [app.js:489-530](../../src/game/app.js#L489-L530) | Shown 2.2 s after the race ends ([session.js:167-170](../../src/game/session.js#L167-L170)). In a time trial, the ghost is saved when it beats the stored one. "Race again": [app.js:532-547](../../src/game/app.js#L532-L547). |
 
 Modes: `[CODE]`
-- **Time trial** ([app.js:416-420](../../src/game/app.js#L416-L420)): you, plus your saved ghost if there is one. No AI and no pickups. Time trial as the third play option is **provisional** ([../decisions.md](../decisions.md)).
-- **Mirror AR** ([app.js:431-441](../../src/game/app.js#L431-L441)): only when the AR option is on, the view is 3D, there is one player, and that player uses hands. The camera `<video>` is moved behind a transparent WebGL canvas. Mirror AR as the AR scope is **provisional** ([../decisions.md](../decisions.md)). `[RUNTIME]`: the smoke run showed the camera image behind the 3D view.
-- **Online:** the host's "Start race" runs `hostStart` ([app.js:665-692](../../src/game/app.js#L665-L692)). It prepares the host's inputs first, because opening the camera can take seconds, and only then reads the list of connected players, so a friend who connects meanwhile still gets a car. A guest joins with a code ([app.js:694-717](../../src/game/app.js#L694-L717)) and reacts to host messages in `onClientMessage` ([app.js:719-757](../../src/game/app.js#L719-L757)). Online races skip the hand-check screen; hand inputs calibrate during the countdown, with a notice ([app.js:468-473](../../src/game/app.js#L468-L473)). Details: [multiplayer.md](multiplayer.md).
-- **Settings** are saved on every change ([app.js:760-802](../../src/game/app.js#L760-L802)).
+- **Time trial** ([app.js:422-426](../../src/game/app.js#L422-L426)): you, plus your saved ghost if there is one. No AI and no pickups. Time trial as the third play option is **provisional** ([../decisions.md](../decisions.md)).
+- **Mirror AR** ([app.js:437-447](../../src/game/app.js#L437-L447)): only when the AR option is on, the view is 3D, there is one player, and that player uses hands. The camera `<video>` is moved behind a transparent WebGL canvas. Mirror AR as the AR scope is **provisional** ([../decisions.md](../decisions.md)). `[RUNTIME]`: the smoke run showed the camera image behind the 3D view.
+- **Online:** the host's "Start race" runs `hostStart` ([app.js:671-698](../../src/game/app.js#L671-L698)). It prepares the host's inputs first, because opening the camera can take seconds, and only then reads the list of connected players, so a friend who connects meanwhile still gets a car. A guest joins with a code ([app.js:700-723](../../src/game/app.js#L700-L723)) and reacts to host messages in `onClientMessage` ([app.js:725-763](../../src/game/app.js#L725-L763)). Online races skip the hand-check screen; hand inputs calibrate during the countdown, with a notice ([app.js:474-479](../../src/game/app.js#L474-L479)). Details: [multiplayer.md](multiplayer.md).
+- **Settings** are saved on every change ([app.js:766-808](../../src/game/app.js#L766-L808)).
 
 ## 5. Game loop
 
@@ -235,8 +236,8 @@ Consequences: `[CODE]`
 **Hidden tabs.** Browsers pause `requestAnimationFrame` in hidden tabs `[INFERRED]`, so a local race stops while its tab is hidden; on return the clamp limits the jump to 0.25 s. A **host** must keep simulating for its guests, so `start()` also creates a background ticker ([session.js:84-89](../../src/game/session.js#L84-L89)). [ticker.js](../../src/game/ticker.js#L4-L24) builds a Worker from a Blob URL that posts a message every 16 ms, because timers inside a worker keep running in hidden tabs. While `document.hidden` is true, each tick calls `#advance`; nothing is rendered. The CSP's `worker-src 'self' blob:` allows this Worker. If a Worker can't be created, the ticker does nothing. `[CODE]`
 - Limitation: the hand tracker's own loop runs on `requestVideoFrameCallback` or `requestAnimationFrame`, so it probably stops in a hidden tab too `[INFERRED]`. The host's own hand input would then count as lost, and after 2 s it brakes the host's car.
 
-**Pause.** Only a `local` session can pause ([session.js:99-104](../../src/game/session.js#L99-L104)). Esc, P or the pause button toggle it (`togglePause`, [app.js:555-598](../../src/game/app.js#L555-L598)). Resuming resets the frame clock so paused time isn't simulated. `[CODE]`
-- **Online races** can't pause. The same keys and button open a menu titled "Online race" with Resume and Quit while the race goes on; Restart is hidden. If a guest quits, an AI drives their car on the host ([app.js:558-570](../../src/game/app.js#L558-L570)). `[CODE]`
+**Pause.** Only a `local` session can pause ([session.js:99-104](../../src/game/session.js#L99-L104)). Esc, P or the pause button toggle it (`togglePause`, [app.js:561-604](../../src/game/app.js#L561-L604)). Resuming resets the frame clock so paused time isn't simulated. `[CODE]`
+- **Online races** can't pause. The same keys and button open a menu titled "Online race" with Resume and Quit while the race goes on; Restart is hidden. If a guest quits, an AI drives their car on the host ([app.js:564-576](../../src/game/app.js#L564-L576)). `[CODE]`
 - **Hands-lost pause** ([session.js:119-131](../../src/game/session.js#L119-L131)): with one local player, the "pause when hands are lost" setting on, and the race running, an input with `lostLong` (hands lost for more than 2 s, [handSteering.js:25](../../src/input/hands/handSteering.js#L25)) pauses the race and shows "Hands lost". It resumes by itself once hands are tracked again. `[CODE]` The smoke run showed this pause on the fake camera, which shows no hands. `[RUNTIME]`
 
 ## 6. Simulation contract
@@ -291,14 +292,14 @@ Pickups and items (boost, shield, flash; [sim/items.js](../../src/sim/items.js))
 
 ### Determinism `[CODE]`
 - `createRng(seed)` is mulberry32 ([rng.js:3-20](../../src/core/rng.js#L3-L20)). `Math.random` isn't used in `sim`, `ai`, `world` or `maps`; it appears only in sound noise, the boost-flame flicker in both views, and the ids of split network messages.
-- Seeds: a fresh random 32-bit seed per race from `crypto.getRandomValues` ([app.js:379-383](../../src/game/app.js#L379-L383)); the race RNG for pickups ([race.js:28](../../src/sim/race.js#L28)); one RNG shared by all AI drivers, seeded with `seed ^ 0x5bd1e995` ([app.js:400](../../src/game/app.js#L400)); map scenery from the map's own `seed`, default 1 ([format.js:144](../../src/maps/format.js#L144)). The online host sends the seed to guests so they build the same race ([app.js:681](../../src/game/app.js#L681)).
+- Seeds: a fresh random 32-bit seed per race from `crypto.getRandomValues` ([app.js:385-389](../../src/game/app.js#L385-L389)); the race RNG for pickups ([race.js:28](../../src/sim/race.js#L28)); one RNG shared by all AI drivers, seeded with `seed ^ 0x5bd1e995` ([app.js:406](../../src/game/app.js#L406)); map scenery from the map's own `seed`, default 1 ([format.js:144](../../src/maps/format.js#L144)). The online host sends the seed to guests so they build the same race ([app.js:687](../../src/game/app.js#L687)).
 - The same track, entrants, seed and per-step inputs give the same race. [sim.test.mjs:105-111](../../tests/sim.test.mjs#L105-L111) checks this with AI-only races.
 - Limits: inputs aren't recorded, and human inputs are polled once per frame, so a real race can't be replayed from its seed. Ghosts store positions at 20 Hz ([ghost.js:10-17](../../src/game/ghost.js#L10-L17)), not inputs. Whether results match across different JavaScript engines is `[UNKNOWN]`.
 
 ## 7. Coordinates and units `[CODE]`
 
 - **Plane:** x to the right, y **down**, as on a canvas. Same as the classic game.
-- **Scale:** about **10 world units per metre**: `UNITS_PER_METRE = 10` ([osm.js:11](../../src/world/osm.js#L11)), as in the classic OSM import. A car is 50 × 30 units, about 5 × 3 m; top speed is 420 units/s, about 151 km/h ([car.js:6-20](../../src/sim/car.js#L6-L20)); the default road is 100 units, about 10 m wide ([world.js:9](../../src/world/world.js#L9)). The set-up screen shows map length ÷ 10,000 as km ([app.js:109](../../src/game/app.js#L109)).
+- **Scale:** about **10 world units per metre**: `UNITS_PER_METRE = 10` ([osm.js:11](../../src/world/osm.js#L11)), as in the classic OSM import. A car is 50 × 30 units, about 5 × 3 m; top speed is 420 units/s, about 151 km/h ([car.js:6-20](../../src/sim/car.js#L6-L20)); the default road is 100 units, about 10 m wide ([world.js:9](../../src/world/world.js#L9)). The set-up screen shows map length ÷ 10,000 as km ([app.js:113](../../src/game/app.js#L113)).
 - **Time:** seconds. Speeds are units per second and the fixed step is `DT` = 1/60 s ([car.js:22](../../src/sim/car.js#L22)). The classic game used units per frame.
 - **Heading:** `angle` in radians. **0 faces −y** (up the screen). The forward vector is (−sin a, −cos a) ([car.js:61-63](../../src/sim/car.js#L61-L63)), and the car moves by `x -= sin(a)·v·dt`, `y -= cos(a)·v·dt` ([car.js:115-116](../../src/sim/car.js#L115-L116)).
   - A larger angle turns left. `stepCar` subtracts `steer × yaw rate × dt × sign(speed)` ([car.js:111](../../src/sim/car.js#L111)), so **positive steer turns right** when driving forward, and the turn reverses when reversing, as in a real car. Tested in [sim.test.mjs:40](../../tests/sim.test.mjs#L40).
@@ -314,11 +315,11 @@ Everything is kept in the browser's `localStorage` by [storage.js](../../src/gam
 |---|---|---|---|
 | `hgrc.settings.v1` | The settings object (below), merged over defaults on load ([storage.js:42-45](../../src/game/storage.js#L42-L45)) | Set-up, Settings screen, editor "Test drive" | Game and editor |
 | `hgrc.maps.v1` | Array of complete custom maps (format v1), newest first ([storage.js:51-66](../../src/game/storage.js#L51-L66)) | Map file input in set-up; editor "Save" and "Test drive" | Map list; editor "Open" and `#edit=` |
-| `hgrc.ghost.v1.<mapId>.<laps>` | `{ time, name, hz: 20, frames: [[x, y, angle], …], saved: "YYYY-MM-DD" }` ([ghost.js:15-17](../../src/game/ghost.js#L15-L17)). Sprints use `laps` = 1. | `endRace`, only when the new time is better ([app.js:508-516](../../src/game/app.js#L508-L516)) | Time trial start |
+| `hgrc.ghost.v1.<mapId>.<laps>` | `{ time, name, hz: 20, frames: [[x, y, angle], …], saved: "YYYY-MM-DD" }` ([ghost.js:15-17](../../src/game/ghost.js#L15-L17)). Sprints use `laps` = 1. | `endRace`, only when the new time is better ([app.js:514-522](../../src/game/app.js#L514-L522)) | Time trial start |
 
 Settings defaults ([storage.js:6-22](../../src/game/storage.js#L6-L22)): renderer `3d`, quality `medium`, volume 0.7, two player names, controls **`hands` for player 1 and `keyboard` for player 2**, AI count 5, difficulty `medium`, classic brain off, items on, map `oval-raceway`, laps 0 (= the map's own), AR off, rotating 2D view, hand-steering options (`throttle`, `fullLockDeg` 45, `deadZoneDeg` 3, `invert`, `showPreview`, `pauseWhenLost`), and `iceServers` (empty = local network only). The default controls are a **provisional** choice ([../decisions.md](../decisions.md)).
 
-- `lapsFor` is not in the defaults. `readSetup` writes the id of the map whose lap count was chosen, and `fillLaps` uses `laps` only for that map ([app.js:169-171](../../src/game/app.js#L169-L171), [app.js:231-232](../../src/game/app.js#L231-L232)).
+- `lapsFor` is not in the defaults. `readSetup` writes the id of the map whose lap count was chosen, and `fillLaps` uses `laps` only for that map ([app.js:173-175](../../src/game/app.js#L173-L175), [app.js:235-236](../../src/game/app.js#L235-L236)).
 - Stored values override the defaults, so a browser that saved settings earlier keeps its saved controls.
 - Reads and writes are wrapped in `try`/`catch` ([storage.js:24-40](../../src/game/storage.js#L24-L40)). Unreadable data falls back to defaults. A failed custom-map save throws "Browser storage is full" ([storage.js:58](../../src/game/storage.js#L58)); failed settings or ghost writes are ignored.
 - "Delete saved settings, ghosts and custom maps" removes every key that starts with `hgrc.` ([storage.js:76-78](../../src/game/storage.js#L76-L78)). The classic keys (`bestBrain`, `markerThreshold`, `world`) share the same origin's storage `[INFERRED]` and are not removed.
@@ -346,7 +347,7 @@ default-src 'self'; script-src 'self'; connect-src 'self' blob: data:; img-src '
 ### Camera frames stay on the device `[CODE]`
 - `getUserMedia` asks for video only, no audio ([handTracker.js:56-84](../../src/input/hands/handTracker.js#L56-L84)). Frames go to the in-page MediaPipe landmarker and are not stored.
 - Online messages carry player names, lobby updates, the map and race config, inputs, snapshots and race events, never images. Over the data channels, a guest sends only `ready` and encoded inputs to the host ([online.js:11-14](../../src/net/online.js#L11-L14)). See [multiplayer.md](multiplayer.md).
-- The camera is turned off, and the browser's camera light goes out, when the player goes back to the menu or leaves the hand check with "Back" ([app.js:549-552](../../src/game/app.js#L549-L552), [app.js:318-322](../../src/game/app.js#L318-L322), [handTracker.js:158-164](../../src/input/hands/handTracker.js#L158-L164)).
+- The camera is turned off, and the browser's camera light goes out, when the player goes back to the menu or leaves the hand check with "Back" ([app.js:555-558](../../src/game/app.js#L555-L558), [app.js:322-326](../../src/game/app.js#L322-L326), [handTracker.js:158-164](../../src/input/hands/handTracker.js#L158-L164)).
 - `[RUNTIME]`: hand tracking loaded and ran under this CSP on Chrome's fake camera.
 
 ### Local libraries and model `[CODE]`
@@ -383,20 +384,22 @@ npm scripts: `start` (server), `test`, `vendor`, `maps` (rebuild `maps/`), `smok
 
 ## 11. Tests
 
-`npm test` runs `node --test "tests/**/*.test.mjs"`: five files, 42 tests. `[CODE]` All 42 passed. `[RUNTIME]`
+`npm test` runs `node --test "tests/**/*.test.mjs"`: five files, 43 tests. `[CODE]` All 43 passed on 2026-12-26. `[RUNTIME]`
 
 | File | Tests | Covers |
 |---|---|---|
 | [geometry.test.mjs](../../tests/geometry.test.mjs) | 7 | Segment intersection and parallel segments, degenerate input, polygon point test and union, shortest path with one-way roads and unreachable targets, graph JSON and classic import, splitting a road, seeded RNG |
-| [hands.test.mjs](../../tests/hands.test.mjs) | 10 | Synthetic hands: geometry helpers, two-hand wheel angle and full lock, calibration, fists and pinch, lost-hands fail-safes, bad landmarks never give NaN, one-hand mode and side filter, calibration on a slow tracker, push and pinch throttle with automatic items and resets, One Euro filter |
+| [hands.test.mjs](../../tests/hands.test.mjs) | 11 | Synthetic hands: geometry helpers, two-hand wheel angle and full lock, equal left and right turns for every scheme (wheel with open hands or fists; one hand on either side, palm or back), calibration, fists and pinch, lost-hands fail-safes, bad landmarks never give NaN, one-hand mode and side filter, calibration on a slow tracker, push and pinch throttle with automatic items and resets, One Euro filter |
 | [maps.test.mjs](../../tests/maps.test.mjs) | 6 | Every bundled map validates and builds a track, hostile map files are rejected, unreachable waypoints give a readable error, start grid and progress, serialise round trip, OSM one-way tags |
 | [server.test.mjs](../../tests/server.test.mjs) | 6 | MIME types and refusal of private files and traversal, room create/join/relay/poll/leave, the four-player limit, network input encoding (clamping, the `autoItem`/`autoRespawn` flags), ICE URL filter and TURN logins, hardening (malformed targets, non-JSON posts, guest-to-guest relay, framing headers, 304 revalidation) |
 | [sim.test.mjs](../../tests/sim.test.mjs) | 13 | Car speed, braking and reverse; steering direction; walls; car contacts; item odds; determinism; AI finishes every circuit (serpentine included) and hard beats easy; race order and results; countdown 3-2-1-GO and no reversing after the finish; automatic reset and item use for hand players; snapshot round trip; classic network activation; ghost playback |
 
 Not covered by unit tests: `app.js`, `session.js`, the renderers, the HUD, sound, the DOM input classes, `peer.js` apart from its ICE list parser, and most of `online.js`. Only the smoke test exercises them. `[CODE]`
 
-**Smoke test** ([scripts/smoke.mjs](../../scripts/smoke.mjs)). It starts the server on `127.0.0.1:8765` and headless Chrome with remote debugging on port 9455, using Chrome's fake camera and SwiftShader software WebGL. It drives the pages over the Chrome DevTools Protocol with Node's built-in WebSocket, so no browser driver is installed. It runs eleven cases, records console errors, exceptions and any request to another host, and writes `.smoke/report.json` and screenshots. With `--evidence` it also copies them into `docs/evidence/` and `docs/screenshots/`, named with the local calendar date ([smoke.mjs:18-19](../../scripts/smoke.mjs#L18-L19)). The online case closes its windows when it is done, so later cases don't share the software GPU with a running race ([smoke.mjs:409-411](../../scripts/smoke.mjs#L409-L411)). `[CODE]`
+**Smoke test** ([scripts/smoke.mjs](../../scripts/smoke.mjs)). It starts the server on `127.0.0.1:8765` and headless Chrome with remote debugging on port 9455, using Chrome's fake camera and SwiftShader software WebGL. It drives the pages over the Chrome DevTools Protocol with Node's built-in WebSocket, so no browser driver is installed. It runs seventeen cases, records console errors, exceptions and any request to another host, and writes `.smoke/report.json` and screenshots. With `--evidence` it also copies them into `docs/evidence/` and `docs/screenshots/`, named with the local calendar date ([smoke.mjs:18-19](../../scripts/smoke.mjs#L18-L19)). The online case closes its windows when it is done, so later cases don't share the software GPU with a running race ([smoke.mjs:659-661](../../scripts/smoke.mjs#L659-L661)). `[CODE]`
 
 On 2026-12-23 it passed: menu; 2D race with keyboard; pause and results; 3D race on city-circuit (about 175 draw calls and 132k triangles under SwiftShader); hand tracking under the CSP; mirror AR with the hands-lost pause; time-trial ghost saved and replayed; split screen; online host and guest in two windows on one machine; editor draw, route, save and test drive; classic pages without exceptions. `[RUNTIME]` In two later smoke runs, the hand tracker's one-time switch from the GPU to the CPU delegate was seen happening. `[RUNTIME]` The tracker switches once when frames 6 to 20 on the GPU average more than 120 ms ([handTracker.js:124-127](../../src/input/hands/handTracker.js#L124-L127), [handTracker.js:139-151](../../src/input/hands/handTracker.js#L139-L151)). `[CODE]` The fake camera shows a test pattern, not hands, so the smoke test doesn't test tracking quality.
+
+On 2026-12-26 it passed 17 of 17 ([evidence](../evidence/2026-12-26-smoke.json)): the eleven cases above, a mode chosen before the map list has arrived, and five control cases (keyboard, split-screen keys, gamepad, touch buttons, tilt) that check the steering direction and the other actions on the simulated car ([controls.md §10](controls.md#10-what-the-tests-cover)). `[RUNTIME]` The gamepad and the tilt sensor are simulated inside the page, so real devices are still untested.
 
 How to run the tests and what they can't show: [../running-and-testing.md](../running-and-testing.md).
