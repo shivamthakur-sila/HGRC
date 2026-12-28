@@ -302,6 +302,9 @@ async function main() {
       await page.waitFor(`document.querySelector('#screen-setup.active') && document.querySelectorAll('.map-item').length`, 10000, 'setup');
       const def = await page.eval(`(() => { const s = document.getElementById('opt-speed'); return s ? { value: s.value, options: [...s.options].map((o) => o.value + '=' + o.textContent) } : null; })()`);
       expect(def && def.value === 'medium' && def.options.length === 3, 'Race speed choice, Medium by default', def);
+      // the owner's screenshot of 2026-12-28: the Race speed box ran over "Laps"; no two options may overlap
+      const overlaps = await page.eval(`(() => { const els = [...document.querySelectorAll('.setup-options .opt-grid > label')].filter((l) => !l.hidden && l.offsetWidth); const out = []; const box = (l) => { const r = l.getBoundingClientRect(); const sel = l.querySelector('select'); const s = sel ? sel.getBoundingClientRect() : r; return { left: Math.min(r.left, s.left), right: Math.max(r.right, s.right), top: Math.min(r.top, s.top), bottom: Math.max(r.bottom, s.bottom) }; }; for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) { const a = box(els[i]); const b = box(els[j]); if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(els[i].id + ' x ' + els[j].id); } return out; })()`);
+      expect(!overlaps.length, 'set-up options do not overlap', overlaps);
       await page.click('.map-item[data-id="oval-raceway"]');
       await page.set('#opt-renderer', '2d');
       await page.set('#opt-ai', '3');

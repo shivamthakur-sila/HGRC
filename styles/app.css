@@ -131,6 +131,7 @@ code { background: #0a121b; padding: 1px 5px; }
 .chip[data-level=hard] { color: var(--danger); }
 .opt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
 .opt-grid label { white-space: nowrap; }
+#row-speed { grid-column: 1 / -1; } /* its choices are long: a row of its own, so it never runs over Laps */
 details#gfx { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 4px; }
 details#gfx summary { cursor: pointer; font: italic 700 15px/1.6 var(--font-display); font-stretch: condensed; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 details#gfx[open] summary { color: var(--accent2); }
