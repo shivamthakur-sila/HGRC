@@ -15,16 +15,16 @@
 - The racing-line AI, the 0–7 opponent range (P-007) and the pickups (P-015) are **provisional** choices. See [../decisions.md](../decisions.md).
 
 ## 1. Where the AI runs `[CODE]`
-- **Every step:** on every fixed 1/60 s step, `GameSession` asks each AI driver for an input with `decide(car, race)`, then calls `race.step()` ([session.js:225-228](../../src/game/session.js#L225-L228)).
+- **Every step:** on every fixed 1/60 s step, `GameSession` asks each AI driver for an input with `decide(car, race)`, then calls `race.step()` ([session.js:227-230](../../src/game/session.js#L227-L230)).
 - **Creation:** `buildRace()` makes one driver per AI entrant ([raceSetup.js:24-35](../../src/game/raceSetup.js#L24-L35)). Level `'classic'` gets a `NeuralDriver`; any other level gets an `AIDriver`.
-- **Randomness:** all `AIDriver`s in a race share one random generator. Its seed is the race seed XOR `0x5bd1e995`, and the race seed is fresh for each race ([app.js:483-487](../../src/game/app.js#L483-L487), [raceSetup.js:28](../../src/game/raceSetup.js#L28)). The same seed and the same inputs give the same race; the determinism test checks this.
-- **Online:** only the host runs AI drivers. Clients see AI cars through the host's snapshots. When a remote player leaves, a Medium `AIDriver` drives their car ([session.js:352-355](../../src/game/session.js#L352-L355)). See [multiplayer.md](multiplayer.md).
+- **Randomness:** all `AIDriver`s in a race share one random generator. Its seed is the race seed XOR `0x5bd1e995`, and the race seed is fresh for each race ([app.js:489-493](../../src/game/app.js#L489-L493), [raceSetup.js:28](../../src/game/raceSetup.js#L28)). The same seed and the same inputs give the same race; the determinism test checks this.
+- **Online:** only the host runs AI drivers. Clients see AI cars through the host's snapshots. When a remote player leaves, a Medium `AIDriver` drives their car ([session.js:354-357](../../src/game/session.js#L354-L357)). See [multiplayer.md](multiplayer.md).
 
 ## 2. Setting up opponents ([app.js](../../src/game/app.js)) `[CODE]`
 
 | Setup option | Values | Default | Source |
 |---|---|---|---|
-| Opponents | 0–7 racing against AI; 0–6 in split screen; 0–4 online, and at most 7 minus the connected friends | 5 | [app.js:255-259](../../src/game/app.js#L255-L259), [app.js:793](../../src/game/app.js#L793), [storage.js:15](../../src/game/storage.js#L15) |
+| Opponents | 0–7 racing against AI; 0–6 in split screen; 0–4 online, and at most 7 minus the connected friends | 5 | [app.js:255-259](../../src/game/app.js#L255-L259), [app.js:799](../../src/game/app.js#L799), [storage.js:15](../../src/game/storage.js#L15) |
 | AI level | Easy, Medium, Hard, Mixed | Medium | [index.html:47-48](../../index.html#L47-L48), [storage.js:16](../../src/game/storage.js#L16) |
 | Add the classic neural-network car (experimental) | on / off | off | [index.html:49](../../index.html#L49), [storage.js:17](../../src/game/storage.js#L17) |
 
@@ -33,8 +33,8 @@
   - Names, in order: Nova, Bolt, Kestrel, Juniper, Rook, Sable, Vega, Pico, Orbit, Dash. Ids are `ai1`, `ai2` and so on.
   - Colours come from an 8-entry list, starting `#e8402a` (red), `#2a7de8` (blue), `#2ec27e` (green).
 - **Mixed** gives Easy, Medium and Hard in turn: `ai1` Easy, `ai2` Medium, `ai3` Hard, `ai4` Easy, and so on.
-- **Grid order:** AI cars first (`ai1` on pole), then the classic car, then the human players at the back ([app.js:501](../../src/game/app.js#L501)).
-- **Classic car:** id `nn`, name "Classic NN", colour `#08f`. It comes on top of the opponent count. Online it is always off ([app.js:793](../../src/game/app.js#L793)).
+- **Grid order:** AI cars first (`ai1` on pole), then the classic car, then the human players at the back ([app.js:507](../../src/game/app.js#L507)).
+- **Classic car:** id `nn`, name "Classic NN", colour `#08f`. It comes on top of the opponent count. Online it is always off ([app.js:799](../../src/game/app.js#L799)).
 
 ## 3. Track data the AI uses ([track.js](../../src/maps/track.js)) `[CODE]`
 - **Centreline:** resampled every 10 units or so (`SAMPLE_STEP`), with a tangent at each sample ([track.js:70-101](../../src/maps/track.js#L70-L101)).

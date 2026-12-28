@@ -68,6 +68,7 @@ Most of it was built on 2026-12-23; see the build status at the top of [blueprin
 | [blueprint/hand-steering-design.md](blueprint/hand-steering-design.md) | The design hand steering was built from |
 | [blueprint/2026-12-27-visual-overhaul-design.md](blueprint/2026-12-27-visual-overhaul-design.md) | The visual overhaul (D-009): wider roads, new screens, realistic 3D. Built 2026-12-27 to 2026-12-28 |
 | [blueprint/2026-12-27-visual-overhaul-plan.md](blueprint/2026-12-27-visual-overhaul-plan.md) | Its 18-task build plan |
+| [blueprint/2026-12-27-visual-overhaul-rulings.md](blueprint/2026-12-27-visual-overhaul-rulings.md) | Every smaller decision made while building it, the review's fixes and the deferred minor findings |
 | [blueprint/realistic-graphics.md](blueprint/realistic-graphics.md) | Realistic graphics: the original plan, partly built by the visual overhaul (D-009, 2026-12-28) |
 | [blueprint/risks-and-dependencies.md](blueprint/risks-and-dependencies.md) | Risks, dependencies, what blocks what |
 

@@ -56,8 +56,8 @@ What was checked:
 | Command | What it does | Time |
 |---|---|---|
 | `npm test` | Unit tests with `node:test`: geometry and graphs, map format and tracks, car physics and races, AI, hand steering with synthetic hand landmarks, the server and the online input encoding. No browser. | about 2–3 s |
-| `npm run smoke` | Starts the server on 127.0.0.1:8765 and a headless Chrome (fake camera, port 9455), then plays through the app (list in section 4). Results and screenshots go to `.smoke/` (git-ignored). Needs Chrome; set `CHROME=/path/to/chrome` if it isn't found. `ONLY=editor npm run smoke` runs matching tests only; tests that use the main page also need the menu test, for example `ONLY=menu,controls`. | about 14 min |
-| `npm run smoke -- --evidence` | The same, and also copies the report to `docs/evidence/<date>-smoke.json` and the screenshots to `docs/screenshots/<date>_*.png` (local date) | about 14 min |
+| `npm run smoke` | Starts the server on 127.0.0.1:8765 and a headless Chrome (fake camera, port 9455), then plays through the app (list in section 4). Results and screenshots go to `.smoke/` (git-ignored). Needs Chrome; set `CHROME=/path/to/chrome` if it isn't found. `ONLY=editor npm run smoke` runs matching tests only; tests that use the main page also need the menu test, for example `ONLY=menu,controls`. | about 15–20 min |
+| `npm run smoke -- --evidence` | The same, and also copies the report to `docs/evidence/<date>-smoke.json` and the screenshots to `docs/screenshots/<date>_*.png` (local date) | about 15–20 min |
 | `npm run perf -- --levels low,medium,high --map city-circuit --ai 5 --seconds 20 --out <file>` | Frame-rate measurement on this computer's **real GPU** (section 4d). Starts the server on port 8766 and Chrome **without** software WebGL (port 9456), runs hand tracking on the fake camera, then races at each quality level and samples the frame times. Tracking alone is sampled first, on the set-up screen, where no 3D scene runs. Fails if Chrome only has the software renderer (add `--headful` for a visible window) or if hand tracking stalls. `--no-tracker` measures the graphics alone; `--no-art` blocks the photo art (the code-made look); `--query perfStep=4` adds a query string to the game page. Each level records whether the photo art was used (`art`). | about 2 min |
 | `npm run docs:check` | Checks every relative link in `README.md` and `docs/`: the file exists, `#heading` anchors exist, `#L10-L20` line ranges fit in the file | under 1 s |
 
@@ -235,6 +235,17 @@ Work follows [blueprint/2026-12-27-visual-overhaul-plan.md](blueprint/2026-12-27
 - Doc line links: about 180 links into `app.js`, `view3d.js`, `build-maps.mjs`, `smoke.mjs`, `vendor.mjs`, `storage.js`, `handTracker.js` and `hud.js` still pointed at line numbers from before the files grew. `docs:check` can't see this, because the old lines still exist. They now point at the current lines, and each target's text was checked against its sentence. `[CODE]`
 - Race screenshots at each level on the real GPU (City Circuit, day sky, 1280×720, about 150 km/h): [Low](evidence/2026-12-27-3d/race-level-low-city-circuit.png), [Medium](evidence/2026-12-27-3d/race-level-medium-city-circuit.png), [High](evidence/2026-12-27-3d/race-level-high-city-circuit.png). On a straight, Medium and High look alike: High's extras show only when sliding or hitting a wall ([High extras](evidence/2026-12-27-3d/high-skids.png)). `[RUNTIME]`
 - Frame rates and the time to start a race: [§4d-4](#4d-4-final-measurements-2026-12-28-plan-task-18).
+
+**Final review and its fixes (2026-12-28):**
+- **The review:** a fresh reviewer read the whole overhaul (`ac6babe..395fd96`). It found nothing critical and six important issues; the fixes are listed in [current/known-issues.md §3d](current/known-issues.md#3d-found-by-the-final-review-of-the-visual-overhaul-and-fixed-on-2026-12-28).
+- **New and changed tests, each failing first:** `[RUNTIME]`
+  - "3D: quitting while a race is still loading stops that race" failed with `{"running":true,"frame":3,"view":true,"hud":2}`, then passed.
+  - "3D: warmUp compiles the scene shaders that the effects draw with" failed: 13 scene shaders were compiled again in the first frame. It then passed with none.
+  - "set-up: choosing Auto again forgets the step Auto saved" failed with `{"step":4}`, then passed.
+  - The two unit tests in `tests/storage.test.mjs` failed first (`'medium'` instead of `'auto'`), then passed.
+- **The WebGL context test** "menu: 20 round trips to set-up, and 3D races, leak no WebGL contexts" was rewritten so that it can fail. It passed on the game's code: 49 contexts made, none lost by force, 1 alive. With the menu scene's release removed on purpose, it failed: 4 contexts lost by force, 16 alive, and Chrome's "Too many active WebGL contexts" warning. `[RUNTIME]`
+- **The menu scene's freeze on the real GPU,** alternating between the two versions: the longest block per return was 0.25–0.53 s with the fix and 0.36–0.81 s without it ([evidence/2026-12-28-menu-freeze-warmup-fix.json](evidence/2026-12-28-menu-freeze-warmup-fix.json)). `[RUNTIME]`
+- **The full run after the fixes:** `npm test` 70 of 70; `npm run smoke -- --evidence` **37 of 37**, about 19 minutes of cases on a busy PC, with no requests to other hosts; `npm run docs:check` 1,776 links, all resolve. `[RUNTIME]`
 
 ## 4d. Performance on this PC (2026-12-27, plan Task 8)
 

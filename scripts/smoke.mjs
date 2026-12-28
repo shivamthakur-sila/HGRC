@@ -203,19 +203,76 @@ async function main() {
       return { a, b, restartMs: Date.now() - t0 };
     });
 
-    await test('menu: 20 round trips to set-up leak no WebGL contexts', async () => {
+    await test('menu: 20 round trips to set-up, and 3D races, leak no WebGL contexts', async () => {
       const before = page.console.length;
       const ex0 = page.exceptions.length;
-      for (let i = 0; i < 20; i++) {
-        await page.click('[data-mode=ai]');
-        await sleep(150);
-        await page.click('[data-go=menu]');
-        await sleep(250);
+      // Browsers keep about 16 WebGL contexts alive and force-lose the oldest beyond that. Count every
+      // context made from here on, and every loss: the game's own releases go through WEBGL_lose_context.
+      await page.eval(`(() => {
+        const reg = (window.__glReg = []);
+        const getContext = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+          const gl = getContext.call(this, type, ...rest);
+          if (gl && /webgl/.test(type) && !reg.some((r) => r.gl === gl)) {
+            const r = { gl, byUs: false, lost: false };
+            reg.push(r);
+            this.addEventListener('webglcontextlost', () => (r.lost = true));
+          }
+          return gl;
+        };
+        for (const proto of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]) {
+          const getExtension = proto.getExtension;
+          proto.getExtension = function (name) {
+            const ext = getExtension.call(this, name);
+            if (ext && /lose_context/i.test(name) && !ext.__counted) {
+              const gl = this;
+              const lose = ext.loseContext.bind(ext);
+              ext.loseContext = () => {
+                const r = reg.find((x) => x.gl === gl);
+                if (r) r.byUs = true;
+                lose();
+              };
+              ext.__counted = true;
+            }
+            return ext;
+          };
+        }
+        window.__hgrc.settings.quality = 'low'; // the code-made look, so each menu scene starts quickly
+        return true;
+      })()`);
+      try {
+        for (let i = 0; i < 20; i++) {
+          await page.click('[data-mode=ai]');
+          await page.waitFor(`document.querySelector('#screen-setup.active')`, 10000, 'setup');
+          if (i % 7 === 3) {
+            // a short 3D race makes its own context
+            await page.click('.map-item[data-id="oval-raceway"]');
+            await page.set('#opt-renderer', '3d');
+            await page.set('#opt-ai', '1');
+            await page.set('#ctl-0', 'keyboard');
+            await page.set('#opt-quality', 'low');
+            await page.click('#btn-start');
+            await page.waitFor(`window.__hgrc.session && window.__hgrc.session.view && window.__hgrc.session.view.kind === '3d' && window.__hgrc.session.frame > 1`, 90000, '3D view drawing');
+            await page.click('#btn-pause');
+            await page.click('#btn-quit');
+            await page.click('[data-mode=ai]');
+            await page.waitFor(`document.querySelector('#screen-setup.active')`, 10000, 'setup');
+          }
+          const frames = await page.eval('window.__hgrcAttract ? window.__hgrcAttract.frames : 0');
+          await page.click('[data-go=menu]');
+          // wait until this trip's menu scene has drawn, so its context really exists
+          await page.waitFor(`window.__hgrcAttract && window.__hgrcAttract.running && window.__hgrcAttract.frames > ${frames}`, 30000, 'menu scene ' + i);
+        }
+        await sleep(500); // context-lost events arrive asynchronously
+        const r = await page.eval(`(() => { const reg = window.__glReg; return { made: reg.length, forced: reg.filter((x) => x.lost && !x.byUs).length, live: reg.filter((x) => !x.lost && !x.gl.isContextLost()).length }; })()`);
+        const warn = page.console.slice(before).filter((c) => /too many active webgl contexts|context lost/i.test(c.text));
+        const ex = page.exceptions.slice(ex0);
+        expect(r.made > 16 && r.forced === 0 && r.live <= 1 && !warn.length && !ex.length, 'WebGL contexts', { ...r, warn, ex });
+        return r;
+      } finally {
+        await page.goto(BASE + '/'); // a fresh page without the counting wrappers
+        await page.waitFor('window.__hgrc && window.__hgrc.maps.length', 15000, 'map list');
       }
-      const warn = page.console.slice(before).filter((c) => /too many active webgl contexts|context lost/i.test(c.text));
-      const ex = page.exceptions.slice(ex0);
-      expect(!warn.length && !ex.length, 'WebGL contexts', { warn, ex });
-      return { warnings: warn.length };
     });
 
     // Races default to Low (the code-made look, no photo art): under SwiftShader a race with the
@@ -444,6 +501,80 @@ async function main() {
         return { skies };
       } finally {
         await setSky('day', q0);
+      }
+    });
+
+    await test('set-up: choosing Auto again forgets the step Auto saved', async () => {
+      await freshMenu();
+      // a PC that once stepped down to 4, then raced at Low
+      await page.eval(`(() => { const s = window.__hgrc.settings; s.quality = 'low'; s.autoStep = 4; return true; })()`);
+      await page.click('[data-mode=ai]');
+      await page.waitFor(`document.querySelector('#screen-setup.active')`, 10000, 'setup');
+      const shown = await page.eval(`document.getElementById('opt-quality').value`);
+      await page.set('#opt-quality', 'auto');
+      const step = await page.eval('window.__hgrc.settings.autoStep');
+      await page.click('[data-go=menu]');
+      expect(shown === 'low' && step === null, 'Auto starts over when chosen again', { shown, step });
+      return { shown, step };
+    });
+
+    await test('3D: warmUp compiles the scene shaders that the effects draw with', async () => {
+      await freshMenu();
+      const r = await page.eval(`(async () => {
+        const { View3D } = await import('/src/render/view3d.js');
+        const { loadArt } = await import('/src/render/art.js');
+        const { aiEntrants, buildRace } = await import('/src/game/raceSetup.js');
+        const data = await (await fetch('/maps/oval-raceway.json')).json();
+        const { loaded, track, race } = await buildRace(data, aiEntrants(3, { difficulty: 'medium' }), { items: false, seed: 7 });
+        const art = await loadArt({ sky: 'day' });
+        const c = document.createElement('canvas');
+        c.style.cssText = 'position:fixed;left:0;top:0;width:640px;height:360px';
+        document.body.append(c);
+        const v = new View3D(c, { world: loaded.world, track }, { quality: 'medium', art, speedFx: true });
+        const view = { carId: race.cars[0].id, rect: { x: 0, y: 0, w: 640, h: 360 } };
+        try {
+          await v.warmUp(race, view);
+          const warm = new Set(v.renderer.info.programs.map((p) => p.cacheKey));
+          v.render(race, [view], 1, 1 / 60);
+          const added = v.renderer.info.programs.filter((p) => !warm.has(p.cacheKey)).map((p) => p.type);
+          return { effects: !!v.effects, art: !!v.artLoaded, warm: warm.size, added };
+        } finally {
+          v.dispose();
+          c.remove();
+        }
+      })()`);
+      // the effect passes, the sky background and the shadow map have their own materials; the scene's must be ready
+      const scene = r.added.filter((t) => !/^(ShaderMaterial|RawShaderMaterial|MeshDepthMaterial|MeshDistanceMaterial)$/.test(t));
+      expect(r.effects && r.art && scene.length === 0, 'the first frame compiled scene shaders again', { ...r, scene });
+      return { ...r, scene };
+    });
+
+    await test('3D: quitting while a race is still loading stops that race', async () => {
+      await freshMenu();
+      try {
+        await page.click('[data-mode=ai]');
+        await page.waitFor(`document.querySelector('#screen-setup.active') && document.querySelectorAll('.map-item').length`, 10000, 'setup');
+        await page.click('.map-item[data-id="oval-raceway"]');
+        await page.set('#opt-renderer', '3d');
+        await page.set('#opt-ai', '1');
+        await page.set('#ctl-0', 'keyboard');
+        await page.set('#opt-quality', 'medium');
+        await page.set('#opt-sky', 'sunset'); // the menu never loads the sunset photo, so the race has to
+        await page.click('#btn-start');
+        await page.waitFor('window.__hgrc.session', 15000, 'session');
+        const at = await page.eval(`(() => { window.__oldSession = window.__hgrc.session; return { view: !!window.__oldSession.view }; })()`);
+        expect(!at.view, 'the race had already loaded, so quitting during loading was not tested', at);
+        await quit();
+        // let the old race's art finish loading (same module, same cached load), then give it time to draw
+        await page.eval(`import('/src/render/art.js').then((m) => m.loadArt({ sky: 'sunset' })).then(() => true)`);
+        await sleep(3000);
+        const a = await page.eval(`(() => { const s = window.__oldSession; return { running: !!s.running, frame: s.frame, view: !!s.view, hud: document.getElementById('hud').children.length, current: window.__hgrc.session === s }; })()`);
+        await sleep(1500);
+        const later = await page.eval('window.__oldSession.frame');
+        expect(!a.running && !a.view && a.frame === later && a.hud === 0 && !a.current, 'the quit race kept going', { ...a, later });
+        return a;
+      } finally {
+        await page.eval(`(() => { delete window.__oldSession; const s = JSON.parse(localStorage.getItem('hgrc.settings.v1')); s.sky = 'day'; localStorage.setItem('hgrc.settings.v1', JSON.stringify(s)); window.__hgrc.settings.sky = 'day'; return true; })()`);
       }
     });
 

@@ -1,0 +1,374 @@
+{
+  "date": "2026-12-28",
+  "gpu": "ANGLE (Intel, Intel(R) Graphics (0x0000A7AC) Direct3D11 vs_5_0 ps_5_0, D3D11), headless Chrome 159 on the real GPU",
+  "what": "The menu 3D scene restarted 6 times per run (set-up screen, then back to the menu). longTasksMs = page blocks over 50 ms from the restart until 30 new frames (PerformanceObserver longtask); the last one is the first frame. Runs alternate between the two code versions. The PC was busy with other programs.",
+  "fix": "View3D.warmUp compiles with the effects render target set (final review finding Important 2)",
+  "runs": [
+    {
+      "code": "with the fix (working tree after 395fd96)",
+      "run": 1,
+      "restarts": [
+        {
+          "restart": 0,
+          "longTasksMs": [
+            263,
+            256,
+            632,
+            79,
+            262
+          ],
+          "longestMs": 632,
+          "firstToThirtyFramesMs": 2551
+        },
+        {
+          "restart": 1,
+          "longTasksMs": [
+            79,
+            234,
+            89,
+            255
+          ],
+          "longestMs": 255,
+          "firstToThirtyFramesMs": 1978
+        },
+        {
+          "restart": 2,
+          "longTasksMs": [
+            64,
+            280,
+            84,
+            90,
+            81,
+            53,
+            380
+          ],
+          "longestMs": 380,
+          "firstToThirtyFramesMs": 2140
+        },
+        {
+          "restart": 3,
+          "longTasksMs": [
+            224,
+            198,
+            55,
+            107,
+            64,
+            60,
+            337
+          ],
+          "longestMs": 337,
+          "firstToThirtyFramesMs": 2086
+        },
+        {
+          "restart": 4,
+          "longTasksMs": [
+            77,
+            264,
+            101,
+            51,
+            52,
+            76,
+            59,
+            56,
+            108,
+            50,
+            53,
+            93,
+            435
+          ],
+          "longestMs": 435,
+          "firstToThirtyFramesMs": 2405
+        },
+        {
+          "restart": 5,
+          "longTasksMs": [
+            86,
+            187,
+            111,
+            57,
+            88,
+            54,
+            122,
+            51,
+            79,
+            480
+          ],
+          "longestMs": 480,
+          "firstToThirtyFramesMs": 2347
+        }
+      ]
+    },
+    {
+      "code": "before the fix (commit 395fd96)",
+      "run": 1,
+      "restarts": [
+        {
+          "restart": 0,
+          "longTasksMs": [
+            342,
+            248,
+            675,
+            404
+          ],
+          "longestMs": 675,
+          "firstToThirtyFramesMs": 2892
+        },
+        {
+          "restart": 1,
+          "longTasksMs": [
+            176,
+            230,
+            359
+          ],
+          "longestMs": 359,
+          "firstToThirtyFramesMs": 1980
+        },
+        {
+          "restart": 2,
+          "longTasksMs": [
+            100,
+            230,
+            60,
+            65,
+            58,
+            596
+          ],
+          "longestMs": 596,
+          "firstToThirtyFramesMs": 2156
+        },
+        {
+          "restart": 3,
+          "longTasksMs": [
+            199,
+            57,
+            622
+          ],
+          "longestMs": 622,
+          "firstToThirtyFramesMs": 1994
+        },
+        {
+          "restart": 4,
+          "longTasksMs": [
+            301,
+            55,
+            56,
+            112,
+            70,
+            78,
+            50,
+            809
+          ],
+          "longestMs": 809,
+          "firstToThirtyFramesMs": 2585
+        },
+        {
+          "restart": 5,
+          "longTasksMs": [
+            101,
+            338,
+            72,
+            81,
+            55,
+            84,
+            76,
+            83,
+            62,
+            653
+          ],
+          "longestMs": 653,
+          "firstToThirtyFramesMs": 2589
+        }
+      ]
+    },
+    {
+      "code": "with the fix (working tree after 395fd96)",
+      "run": 2,
+      "restarts": [
+        {
+          "restart": 0,
+          "longTasksMs": [
+            277,
+            285,
+            633,
+            59,
+            254
+          ],
+          "longestMs": 633,
+          "firstToThirtyFramesMs": 2730
+        },
+        {
+          "restart": 1,
+          "longTasksMs": [
+            268,
+            70,
+            61,
+            75,
+            61,
+            74,
+            88,
+            532
+          ],
+          "longestMs": 532,
+          "firstToThirtyFramesMs": 2260
+        },
+        {
+          "restart": 2,
+          "longTasksMs": [
+            62,
+            210,
+            58,
+            67,
+            53,
+            294
+          ],
+          "longestMs": 294,
+          "firstToThirtyFramesMs": 1997
+        },
+        {
+          "restart": 3,
+          "longTasksMs": [
+            62,
+            304,
+            105,
+            119,
+            66,
+            83,
+            341
+          ],
+          "longestMs": 341,
+          "firstToThirtyFramesMs": 2161
+        },
+        {
+          "restart": 4,
+          "longTasksMs": [
+            385,
+            68,
+            67,
+            82,
+            63,
+            61,
+            317
+          ],
+          "longestMs": 385,
+          "firstToThirtyFramesMs": 2101
+        },
+        {
+          "restart": 5,
+          "longTasksMs": [
+            51,
+            221,
+            92,
+            63,
+            98,
+            88,
+            59,
+            55,
+            51,
+            494
+          ],
+          "longestMs": 494,
+          "firstToThirtyFramesMs": 2294
+        }
+      ]
+    },
+    {
+      "code": "before the fix (commit 395fd96)",
+      "run": 2,
+      "restarts": [
+        {
+          "restart": 0,
+          "longTasksMs": [
+            340,
+            273,
+            676,
+            359
+          ],
+          "longestMs": 676,
+          "firstToThirtyFramesMs": 2825
+        },
+        {
+          "restart": 1,
+          "longTasksMs": [
+            178,
+            271,
+            413
+          ],
+          "longestMs": 413,
+          "firstToThirtyFramesMs": 1986
+        },
+        {
+          "restart": 2,
+          "longTasksMs": [
+            67,
+            464,
+            67,
+            53,
+            70,
+            87,
+            63,
+            51,
+            57,
+            77,
+            66,
+            90,
+            55,
+            1441
+          ],
+          "longestMs": 1441,
+          "firstToThirtyFramesMs": 3804
+        },
+        {
+          "restart": 3,
+          "longTasksMs": [
+            74,
+            419,
+            67,
+            53,
+            74,
+            81,
+            59,
+            3591
+          ],
+          "longestMs": 3591,
+          "firstToThirtyFramesMs": 5738
+        },
+        {
+          "restart": 4,
+          "longTasksMs": [
+            1238,
+            314,
+            79,
+            127,
+            84,
+            91,
+            80,
+            56,
+            88,
+            53,
+            52,
+            3306
+          ],
+          "longestMs": 3306,
+          "firstToThirtyFramesMs": 6616
+        },
+        {
+          "restart": 5,
+          "longTasksMs": [
+            74,
+            403,
+            63,
+            53,
+            60,
+            81,
+            79,
+            52,
+            65,
+            689
+          ],
+          "longestMs": 689,
+          "firstToThirtyFramesMs": 2914
+        }
+      ]
+    }
+  ]
+}

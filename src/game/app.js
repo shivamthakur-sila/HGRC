@@ -302,6 +302,12 @@ function openSetup(mode) {
   show('setup');
 }
 
+// Choosing Auto again starts it over: the step it saved may come from one slow moment long ago,
+// and Auto never steps back up by itself.
+$('opt-quality').addEventListener('change', (e) => {
+  if (e.target.value === 'auto') state.settings.autoStep = null;
+});
+
 function readSetup() {
   const s = state.settings;
   s.aiCount = Number($('opt-ai').value);

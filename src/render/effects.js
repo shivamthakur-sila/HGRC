@@ -150,6 +150,10 @@ export function createEffects(renderer, { bloom = true, speed = true, aa = 'fxaa
     size() {
       return { w: composer.readBuffer.width, h: composer.readBuffer.height };
     },
+    /** The render target the views are drawn into (for compiling the scene's shaders ahead of time). */
+    target() {
+      return composer.readBuffer;
+    },
     dispose() {
       for (const [, p] of named) p.dispose?.();
       composer.dispose();

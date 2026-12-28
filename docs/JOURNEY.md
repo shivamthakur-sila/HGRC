@@ -210,7 +210,7 @@ At the time of this entry, everything was in the working tree and **not committe
 - **Auto quality (plan Task 13):** Auto now lowers the graphics while racing. If frames average over 22 ms across 3 s, it takes one step: lower resolution, speed effect off, bloom off, shadows off, then Low from the next race. It shows a short notice and keeps the step for the next races. The logic is in `src/render/autoQuality.js` with 5 new unit tests. `perf.mjs` can hold a step (`--query perfStep=N`) and records where Auto ended.
 - **Measured where Auto settles on the owner's PC** (real GPU, hand tracking on the fake camera): it ends on **Low**. With tracking on, Low (22–24 fps) is no faster than Medium at step 4 (23–34 fps): the hand tracker, not the graphics, sets the frame rate. The design says to stop in this case, so the work was paused and the owner asked (Q-20).
 - **The owner answered (D-010).** Auto now leaves out the time hand tracking spends on the main thread (two new unit tests, failed first; `npm test` 67 of 67). Measured again: Auto stays on the full photo look with tracking on (21.4 and 20.4 fps; Low gave 22–24). A first version counted only the race's own tracker and missed the separate tracker `perf.mjs` runs; every tracker now adds to one page-wide total.
-- **Local commits** (allowed by D-010), made from the phase snapshots of 2026-12-27 and checked against them file by file, never pushed, without `server/Untitled-1.py`: `ac6babe` (the 2026-12-26 work and the design and plan), `5920121` (phase 1, roads), `e3be77e` (phase 2, screens). Phase 3 (plan Tasks 8–14) followed once Task 14's tests passed: `3f911e1`, with explicit paths, never pushed, without `server/Untitled-1.py`. These doc lines that name it came after it and go into the next commit.
+- **Local commits** (allowed by D-010), made from the phase snapshots of 2026-12-27 and checked against them file by file, never pushed, without `server/Untitled-1.py`: `ac6babe` (the 2026-12-26 work and the design and plan), `5920121` (phase 1, roads), `e3be77e` (phase 2, screens). Phase 3 (plan Tasks 8–14) followed once Task 14's tests passed: `3f911e1`, with explicit paths, never pushed, without `server/Untitled-1.py`. Phase 4 (plan Tasks 15–18) followed after Task 18: `395fd96`, 61 files, made the same way. These doc lines that name it came after it and go into the next commit.
 - Docs: rendering-and-audio §2.7 (Auto), player guide, architecture, running-and-testing §4c and §4d-3, KI-52, new KI-54 (Auto never steps under 4 fps), Q-20. About 200 line links into the changed files were moved to their new lines.
 - **The menu's 3D scene (plan Task 14).** In the 3D view, six AI cars race on Oval Raceway behind the menu, filmed by a camera that circles the leader. The scene stops, and frees its WebGL context, as soon as another screen opens. With reduced motion it shows one still frame. New files: `src/game/attract.js`, and `src/game/raceSetup.js` (the race-building helpers moved out of `app.js` unchanged). Two new smoke cases; one failed first.
 - **The scene first froze the menu.** Each return to the menu froze the page for 1.4–1.9 s on the owner's Intel graphics, and that broke the early-click smoke case under software rendering. The scene now compiles its shaders in the background and uploads its textures one at a time first (`View3D.warmUp`). The longest freeze per return is now 0.24–0.49 s. Races don't use this yet (KI-55).
@@ -260,8 +260,29 @@ At the time of this entry, everything was in the working tree and **not committe
 - Race screenshots at each level on the real GPU: [Low](evidence/2026-12-27-3d/race-level-low-city-circuit.png), [Medium](evidence/2026-12-27-3d/race-level-medium-city-circuit.png), [High](evidence/2026-12-27-3d/race-level-high-city-circuit.png). Screens: `docs/screenshots/2026-12-28_*.png` (smoke run) and [evidence/2026-12-27-screens/](evidence/2026-12-27-screens/menu.png). `[RUNTIME]`
 - Tables: [running-and-testing.md §4d-4](running-and-testing.md#4d-4-final-measurements-2026-12-28-plan-task-18). `[RUNTIME]`
 
+### Final review and its fixes
+- **The review:** a fresh reviewer read the whole overhaul (`ac6babe..395fd96`). Verdict: ready with fixes, nothing critical, six important findings and seven minor ones. `npm test` 68 of 68 in its run.
+- **Fixed, each with a test that failed first:**
+  - Quitting or restarting while a 3D race was still loading left that race running behind the menu, with a second HUD.
+  - The shader warm-up had compiled the wrong shader variants since the effects were added (menu freeze per return now 0.25–0.53 s, against 0.36–0.81 s before the fix).
+  - Auto quality's saved step never recovered; picking Auto again now clears it.
+  - Returning players' old saved Medium now loads as Auto.
+  - The WebGL context test could not fail; it was rewritten and shown to fail against a deliberate leak.
+  - Details: [current/known-issues.md §3d](current/known-issues.md#3d-found-by-the-final-review-of-the-visual-overhaul-and-fixed-on-2026-12-28).
+- **Not built:** the design's "race scene stays behind the results, dimmed" (spec 5.2). Plan Task 7 had dropped it without a record. It is cosmetic, so it goes to the owner as a question.
+- **Seven minor findings deferred**, for example map cards losing keyboard focus, and no motion between screens.
+- **Owner messages meanwhile:** "all done?", then "car is running to fast give some acceleration control aswell, im constantly colliding also sensi option", "done?", and "like we have braking mechanism do we have for slow or fast acceleration and dece;eration".
+  - Answered: with the default hand setting the gas is always fully on and two fists brake fully. "Push hands forward to go" and gamepads give graded gas and braking, and the steering sensitivity slider is in Settings.
+  - Proposed: a race speed for every car (Slow, Medium, Fast), automatic gas that eases off in corners, braking that grows with how tightly the fists close, and a clearer "Steering sensitivity" slider.
+  - Not built: waiting for the owner's answer.
+
+### Evidence (final review)
+- `npm test`: 70 of 70. `npm run smoke -- --evidence`: 37 of 37, about 19 minutes of cases, no requests to other hosts ([evidence/2026-12-28-smoke.json](evidence/2026-12-28-smoke.json)). `npm run docs:check`: all links resolve. `[RUNTIME]`
+- Menu freeze before and after the warm-up fix: [evidence/2026-12-28-menu-freeze-warmup-fix.json](evidence/2026-12-28-menu-freeze-warmup-fix.json). `[RUNTIME]`
+
 ### Not done, blocked or UNKNOWN
 - The owner has not yet play-tested the new look with hand steering.
+- The owner's speed, gas and steering request is proposed but not built.
 - How fast hand tracking runs with real hands in view is **UNKNOWN**: the fake camera is the tracker's slowest path.
 
 ---

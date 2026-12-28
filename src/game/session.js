@@ -63,6 +63,7 @@ export class GameSession {
     if (settings.renderer === '3d') {
       try {
         const mod = await import('../render/view3d.js');
+        if (this.stopped) return; // quit or restarted while loading: nothing to start
         if (mod.webglAvailable()) {
           // Auto: start at the step saved on this device (Medium on a desktop, Low on a touch-first
           // device the first time) and step down while racing (autoQuality.js). Low and mirror AR
@@ -79,6 +80,7 @@ export class GameSession {
           const speedFx = settings.speedFx ? settings.speedFx === 'on' : !matchMedia('(prefers-reduced-motion: reduce)').matches;
           let art = null;
           if (quality !== 'low' && !this.ar) art = await (await import('../render/art.js')).loadArt({ sky });
+          if (this.stopped) return; // the art can take seconds to load; the player may have left meanwhile
           this.view = new mod.View3D(this.canvas, { world: this.loaded.world, track: this.race.track }, { quality, ar: !!this.ar, art, sky, speedFx });
           if (step !== null) this.view.applyStep(step);
         } else this.onNotice?.('WebGL is not available: using the 2D view.');
@@ -360,6 +362,7 @@ export class GameSession {
   }
 
   stop() {
+    this.stopped = true; // start() checks this after each wait
     this.running = false;
     this.ticker?.stop();
     cancelAnimationFrame(this.raf);

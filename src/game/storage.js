@@ -44,6 +44,9 @@ function write(key, value) {
 
 export function loadSettings() {
   const s = read(SETTINGS_KEY, {});
+  // Saved before Auto quality existed (no autoStep key): Medium was the default then and every Start
+  // saved it, and today's Medium is much heavier (photo art, effects), so these players get Auto.
+  if (s && typeof s === 'object' && !('autoStep' in s) && s.quality === 'medium') s.quality = 'auto';
   return { ...DEFAULT_SETTINGS, ...s, hands: { ...DEFAULT_SETTINGS.hands, ...(s.hands || {}) } };
 }
 

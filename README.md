@@ -32,7 +32,7 @@ How to play: [docs/player-guide.md](docs/player-guide.md).
 
 ```bash
 npm test               # unit tests (node:test), about 3 s
-npm run smoke          # end-to-end test in headless Chrome, about 14 min
+npm run smoke          # end-to-end test in headless Chrome, about 15-20 min
 npm run docs:check     # checks the links in the docs
 npm run maps           # rebuilds maps/*.json (only after changing scripts/build-maps.mjs)
 ```

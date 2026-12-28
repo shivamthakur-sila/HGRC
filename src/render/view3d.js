@@ -244,7 +244,12 @@ export class View3D {
   async warmUp(race, view) {
     race.cars.forEach((c, index) => this.#carMesh(c, index));
     const car = race.byId.get(view.carId) || race.cars[0];
+    // With the effects, the scene is drawn into a render target, and three.js picks other shader
+    // variants there (no tone mapping, linear colour): compile those, not the ones for the canvas.
+    const prev = this.renderer.getRenderTarget();
+    this.renderer.setRenderTarget(this.effects ? this.effects.target() : null);
     this.renderer.compile(this.scene, this.#camera(view, car, 1, 0));
+    this.renderer.setRenderTarget(prev);
     // the photo textures, one per task (25-65 ms each at Medium) instead of ~0.8 s in the first frame
     const textures = new Set();
     this.scene.traverse((o) => {

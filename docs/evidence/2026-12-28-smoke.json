@@ -2,13 +2,13 @@
   "date": "2026-12-28",
   "chrome": "Chrome/159.0.8154.113",
   "node": "v24.22.1",
-  "passed": 34,
+  "passed": 37,
   "failed": 0,
   "tests": [
     {
       "name": "menu loads with bundled maps",
       "ok": true,
-      "ms": 1672,
+      "ms": 2574,
       "details": {
         "maps": 6
       }
@@ -16,7 +16,7 @@
     {
       "name": "screens: every main-page screen fits 1280x720 without scrolling",
       "ok": true,
-      "ms": 10090,
+      "ms": 10037,
       "details": {
         "menu": {
           "over": 0,
@@ -53,7 +53,7 @@
     {
       "name": "screens: nothing overflows sideways on phones (390x844, 844x390)",
       "ok": true,
-      "ms": 17046,
+      "ms": 9986,
       "details": {
         "390x844": {
           "menu": 0,
@@ -76,7 +76,7 @@
     {
       "name": "menu: keyboard reaches every mode card and button with a visible focus outline",
       "ok": true,
-      "ms": 7555,
+      "ms": 15546,
       "details": {
         "reached": [
           "split",
@@ -96,7 +96,7 @@
     {
       "name": "menu: choosing a mode before the map list has arrived works",
       "ok": true,
-      "ms": 20212,
+      "ms": 28438,
       "details": {
         "mapsWhenClicked": 0,
         "maps": 6,
@@ -107,28 +107,30 @@
     {
       "name": "menu: 3D scene runs on the menu and stops when leaving it",
       "ok": true,
-      "ms": 32791,
+      "ms": 60511,
       "details": {
-        "a": 7,
-        "b": 7,
-        "restartMs": 7502
+        "a": 6,
+        "b": 6,
+        "restartMs": 9197
       }
     },
     {
-      "name": "menu: 20 round trips to set-up leak no WebGL contexts",
+      "name": "menu: 20 round trips to set-up, and 3D races, leak no WebGL contexts",
       "ok": true,
-      "ms": 24342,
+      "ms": 124608,
       "details": {
-        "warnings": 0
+        "made": 48,
+        "forced": 0,
+        "live": 1
       }
     },
     {
       "name": "race vs AI in the 2D view: keyboard drives the car",
       "ok": true,
-      "ms": 9786,
+      "ms": 15175,
       "details": {
         "view": "2d",
-        "progress": 1205,
+        "progress": 1222,
         "speed": 420,
         "cars": 4,
         "place": 3
@@ -137,7 +139,7 @@
     {
       "name": "pause, results screen",
       "ok": true,
-      "ms": 5634,
+      "ms": 9369,
       "details": {
         "paused": true,
         "rows": 4,
@@ -153,10 +155,10 @@
     {
       "name": "race in the 3D view (WebGL via SwiftShader)",
       "ok": true,
-      "ms": 54049,
+      "ms": 79744,
       "details": {
         "view": "3d",
-        "progress": -222,
+        "progress": -250,
         "drawCalls": 240,
         "triangles": 249084,
         "auto": {
@@ -164,14 +166,14 @@
           "autoStep": 0,
           "viewStep": 0,
           "saved": null,
-          "frames": 29
+          "frames": 27
         }
       }
     },
     {
       "name": "3D: Medium race loads the art from this server only and uses it",
       "ok": true,
-      "ms": 56869,
+      "ms": 70440,
       "details": {
         "art": true,
         "env": true,
@@ -186,7 +188,7 @@
     {
       "name": "3D: with every art file blocked the race uses the code-made look, no errors",
       "ok": true,
-      "ms": 21465,
+      "ms": 18712,
       "details": {
         "art": false,
         "env": false,
@@ -197,7 +199,7 @@
     {
       "name": "3D: with one art file blocked the race falls back as a whole",
       "ok": true,
-      "ms": 18268,
+      "ms": 23205,
       "details": {
         "art": false,
         "env": false,
@@ -207,7 +209,7 @@
     {
       "name": "3D: every car style builds at the physics size with the renderer contract",
       "ok": true,
-      "ms": 19,
+      "ms": 132,
       "details": [
         {
           "style": "coupe",
@@ -256,7 +258,7 @@
     {
       "name": "3D effects: Medium has bloom, speed and FXAA; split screen and AR have no speed effect",
       "ok": true,
-      "ms": 38541,
+      "ms": 69515,
       "details": {
         "single": [
           "bloom",
@@ -274,7 +276,7 @@
     {
       "name": "3D effects: resizing mid-race keeps the effects the size of the canvas",
       "ok": true,
-      "ms": 27230,
+      "ms": 42071,
       "details": [
         {
           "w": 1000,
@@ -317,7 +319,7 @@
     {
       "name": "menu: the 3D scene keeps the day sky when the setting is sunset",
       "ok": true,
-      "ms": 14448,
+      "ms": 25108,
       "details": {
         "skies": [
           "http://127.0.0.1:8765/vendor/assets/sky-day-2k.hdr"
@@ -325,9 +327,58 @@
       }
     },
     {
+      "name": "set-up: choosing Auto again forgets the step Auto saved",
+      "ok": true,
+      "ms": 28101,
+      "details": {
+        "shown": "low",
+        "step": null
+      }
+    },
+    {
+      "name": "3D: warmUp compiles the scene shaders that the effects draw with",
+      "ok": true,
+      "ms": 20412,
+      "details": {
+        "effects": true,
+        "art": true,
+        "warm": 13,
+        "added": [
+          "MeshDepthMaterial",
+          "MeshDepthMaterial",
+          "MeshDepthMaterial",
+          "ShaderMaterial",
+          "ShaderMaterial",
+          "ShaderMaterial",
+          "ShaderMaterial",
+          "ShaderMaterial",
+          "ShaderMaterial",
+          "ShaderMaterial",
+          "ShaderMaterial",
+          "ShaderMaterial",
+          "ShaderMaterial",
+          "RawShaderMaterial",
+          "ShaderMaterial"
+        ],
+        "scene": []
+      }
+    },
+    {
+      "name": "3D: quitting while a race is still loading stops that race",
+      "ok": true,
+      "ms": 24580,
+      "details": {
+        "running": false,
+        "frame": 0,
+        "view": false,
+        "hud": 0,
+        "current": false
+      }
+    },
+    {
       "name": "3D: sunset loads the sunset sky and lights the windows",
       "ok": true,
-      "ms": 23153,
+      "ms": 16252,
       "details": {
         "sky": "sunset",
         "lit": true,
@@ -347,7 +398,7 @@
     {
       "name": "3D extras: High lays skid marks and throws sparks from wall hits",
       "ok": true,
-      "ms": 22368,
+      "ms": 21097,
       "details": {
         "fx": true,
         "skids": 2,
@@ -357,7 +408,7 @@
     {
       "name": "3D: rendering does not change the race state",
       "ok": true,
-      "ms": 42273,
+      "ms": 30634,
       "details": {
         "same": true
       }
@@ -365,15 +416,15 @@
     {
       "name": "hand tracking loads under the CSP and runs on the fake camera",
       "ok": true,
-      "ms": 54352,
+      "ms": 65857,
       "details": {
-        "delegate": "CPU",
-        "switched": "GPU detection was slow (611 ms): switched to CPU",
+        "delegate": "GPU",
+        "switched": null,
         "frames": 43,
-        "fps": 6,
-        "detectMs": 420,
+        "fps": 2,
+        "detectMs": 774,
         "hands": 0,
-        "status": "Show both hands to the camera. (6 fps)",
+        "status": "Show both hands to the camera. (2 fps)",
         "error": null,
         "video": "640x360",
         "cameraClosedAfterFallback": true
@@ -382,7 +433,7 @@
     {
       "name": "mirror AR over the camera image; a solo race pauses when hands are lost",
       "ok": true,
-      "ms": 19510,
+      "ms": 31163,
       "details": {
         "title": "Hands lost",
         "paused": true,
@@ -396,31 +447,31 @@
     {
       "name": "time trial records a ghost",
       "ok": true,
-      "ms": 15543,
+      "ms": 17740,
       "details": {
-        "note": "First time set: 0:02.90. Race again to chase your ghost.",
+        "note": "First time set: 0:03.28. Race again to chase your ghost.",
         "ghosts": 1
       }
     },
     {
       "name": "split screen with two keyboards",
       "ok": true,
-      "ms": 11394,
+      "ms": 21950,
       "details": {
-        "p1": 459,
-        "p2": 328,
+        "p1": 473,
+        "p2": 342,
         "views": 2
       }
     },
     {
       "name": "HUD: minimap and panels stay off the road ahead",
       "ok": true,
-      "ms": 10857,
+      "ms": 19268,
       "details": {
         "overlaps": [],
         "minimapTopRight": true,
         "bar": true,
-        "barWidth": "89.4%",
+        "barWidth": "100%",
         "best": "Best 1:01.23",
         "item": 140.8328857421875
       }
@@ -428,11 +479,11 @@
     {
       "name": "controls: keyboard (arrows and WASD) steers both ways, brakes, reverses, uses items, resets",
       "ok": true,
-      "ms": 17319,
+      "ms": 22484,
       "details": {
         "go": {
           "steer": 0,
-          "speed": 375,
+          "speed": 364,
           "item": null,
           "shield": false,
           "ghost": 0
@@ -453,14 +504,14 @@
         },
         "a": {
           "steer": -1,
-          "speed": 4,
+          "speed": 3,
           "item": null,
           "shield": false,
           "ghost": 0
         },
         "d": {
           "steer": 1,
-          "speed": 8,
+          "speed": 5,
           "item": null,
           "shield": false,
           "ghost": 0
@@ -477,7 +528,7 @@
         },
         "beforeReset": {
           "steer": 0,
-          "speed": 319,
+          "speed": 57,
           "item": null,
           "shield": true,
           "ghost": 0
@@ -487,7 +538,7 @@
           "speed": 0,
           "item": null,
           "shield": true,
-          "ghost": 1.87
+          "ghost": 1.77
         },
         "pausedByKeys": false
       }
@@ -495,19 +546,19 @@
     {
       "name": "controls: split-screen keyboards only move their own car (WASD + Space, arrows + Enter)",
       "ok": true,
-      "ms": 10486,
+      "ms": 15609,
       "details": {
         "a": {
           "p1": {
             "steer": -1,
-            "speed": 4,
+            "speed": -1,
             "item": null,
             "shield": false,
             "ghost": 0
           },
           "p2": {
             "steer": 0,
-            "speed": 420,
+            "speed": 402,
             "item": null,
             "shield": false,
             "ghost": 0
@@ -516,7 +567,7 @@
         "d": {
           "p1": {
             "steer": 1,
-            "speed": 8,
+            "speed": 80,
             "item": null,
             "shield": false,
             "ghost": 0
@@ -532,14 +583,14 @@
         "left": {
           "p1": {
             "steer": 0,
-            "speed": 10,
+            "speed": 6,
             "item": null,
             "shield": false,
             "ghost": 0
           },
           "p2": {
             "steer": -1,
-            "speed": 4,
+            "speed": 3,
             "item": null,
             "shield": false,
             "ghost": 0
@@ -548,14 +599,14 @@
         "right": {
           "p1": {
             "steer": 0,
-            "speed": 10,
+            "speed": 6,
             "item": null,
             "shield": false,
             "ghost": 0
           },
           "p2": {
             "steer": 1,
-            "speed": 8,
+            "speed": 3,
             "item": null,
             "shield": false,
             "ghost": 0
@@ -564,14 +615,14 @@
         "space": {
           "p1": {
             "steer": 0,
-            "speed": 10,
+            "speed": 6,
             "item": null,
             "shield": true,
             "ghost": 0
           },
           "p2": {
             "steer": 0,
-            "speed": 9,
+            "speed": 4,
             "item": "shield",
             "shield": false,
             "ghost": 0
@@ -580,14 +631,14 @@
         "enter": {
           "p1": {
             "steer": 0,
-            "speed": 10,
+            "speed": 6,
             "item": null,
             "shield": true,
             "ghost": 0
           },
           "p2": {
             "steer": 0,
-            "speed": 9,
+            "speed": 4,
             "item": null,
             "shield": true,
             "ghost": 0
@@ -599,11 +650,11 @@
     {
       "name": "controls: gamepad (stick, D-pad, triggers, A, Y)",
       "ok": true,
-      "ms": 16134,
+      "ms": 19043,
       "details": {
         "go": {
           "steer": 0,
-          "speed": 393,
+          "speed": 356,
           "item": null,
           "shield": false,
           "ghost": 0
@@ -617,28 +668,28 @@
         },
         "stickRight": {
           "steer": 1,
-          "speed": 10,
+          "speed": 9,
           "item": null,
           "shield": false,
           "ghost": 0
         },
         "stickSmall": {
           "steer": 0,
-          "speed": 12,
+          "speed": 10,
           "item": null,
           "shield": false,
           "ghost": 0
         },
         "padLeft": {
           "steer": -1,
-          "speed": 4,
+          "speed": 3,
           "item": null,
           "shield": false,
           "ghost": 0
         },
         "padRight": {
           "steer": 1,
-          "speed": 10,
+          "speed": 7,
           "item": null,
           "shield": false,
           "ghost": 0
@@ -655,7 +706,7 @@
         },
         "beforeReset": {
           "steer": 0,
-          "speed": 299,
+          "speed": 295,
           "item": null,
           "shield": true,
           "ghost": 0
@@ -665,14 +716,14 @@
           "speed": 0,
           "item": null,
           "shield": true,
-          "ghost": 1.85
+          "ghost": 1.8
         }
       }
     },
     {
       "name": "controls: touch buttons (auto gas, arrows, BRAKE, ITEM)",
       "ok": true,
-      "ms": 11833,
+      "ms": 13634,
       "details": {
         "buttons": {
           "left": {
@@ -703,7 +754,7 @@
         },
         "go": {
           "steer": 0,
-          "speed": 409,
+          "speed": 417,
           "item": null,
           "shield": false,
           "ghost": 0
@@ -717,7 +768,7 @@
         },
         "right": {
           "steer": 1,
-          "speed": 11,
+          "speed": 9,
           "item": null,
           "shield": false,
           "ghost": 0
@@ -727,7 +778,7 @@
         },
         "item": {
           "steer": 0,
-          "speed": 169,
+          "speed": 174,
           "item": null,
           "shield": true,
           "ghost": 0
@@ -737,27 +788,27 @@
     {
       "name": "controls: phone tilt in portrait and both landscape ways",
       "ok": true,
-      "ms": 21938,
+      "ms": 29058,
       "details": {
         "portrait": {
           "angle": 0,
           "go": {
             "steer": 0,
-            "speed": 406,
+            "speed": 390,
             "item": null,
             "shield": false,
             "ghost": 0
           },
           "right": {
             "steer": 0.71,
-            "speed": 419,
+            "speed": 140,
             "item": null,
             "shield": false,
             "ghost": 0
           },
           "left": {
             "steer": -0.71,
-            "speed": 27,
+            "speed": 15,
             "item": null,
             "shield": false,
             "ghost": 0
@@ -768,21 +819,21 @@
           "angle": 90,
           "go": {
             "steer": 0,
-            "speed": 378,
+            "speed": 383,
             "item": null,
             "shield": false,
             "ghost": 0
           },
           "right": {
             "steer": 0.71,
-            "speed": 75,
+            "speed": 245,
             "item": null,
             "shield": false,
             "ghost": 0
           },
           "left": {
             "steer": -0.71,
-            "speed": 12,
+            "speed": 17,
             "item": null,
             "shield": false,
             "ghost": 0
@@ -793,21 +844,21 @@
           "angle": 270,
           "go": {
             "steer": 0,
-            "speed": 375,
+            "speed": 419,
             "item": null,
             "shield": false,
             "ghost": 0
           },
           "right": {
             "steer": 0.71,
-            "speed": 136,
+            "speed": 80,
             "item": null,
             "shield": false,
             "ghost": 0
           },
           "left": {
             "steer": -0.71,
-            "speed": 9,
+            "speed": 8,
             "item": null,
             "shield": false,
             "ghost": 0
@@ -819,7 +870,7 @@
     {
       "name": "set-up: map cards have outlines, an old custom map shows and races",
       "ok": true,
-      "ms": 7978,
+      "ms": 15619,
       "details": {
         "cards": 7,
         "width": 100
@@ -828,19 +879,19 @@
     {
       "name": "online: host and client in two tabs (WebRTC on this machine)",
       "ok": true,
-      "ms": 19733,
+      "ms": 28720,
       "details": {
-        "code": "6F2M",
+        "code": "B3SU",
         "hostView": [
           {
             "id": "ai1",
             "kind": "ai",
-            "progress": 992
+            "progress": 919
           },
           {
             "id": "ai2",
             "kind": "ai",
-            "progress": 929
+            "progress": 850
           },
           {
             "id": "h",
@@ -850,7 +901,7 @@
           {
             "id": "p2",
             "kind": "remote",
-            "progress": 855
+            "progress": 750
           }
         ],
         "guestMe": "p2",
@@ -864,7 +915,7 @@
     {
       "name": "map editor: draw a loop, route it, save and test drive",
       "ok": true,
-      "ms": 15011,
+      "ms": 20826,
       "details": {
         "loaded": {
           "points": 44,
@@ -886,7 +937,7 @@
     {
       "name": "classic pages still load from classic/",
       "ok": true,
-      "ms": 32540,
+      "ms": 65207,
       "details": {
         "index.html": {
           "title": "HGRC classic",
@@ -927,12 +978,13 @@
         "Fetch API cannot load https://odml.pa.googleapis.com/v1/log. Refused to connect because it violates the document's Content Security Policy."
       ],
       "warnings": [
-        "[.WebGL-0x7a2c00cb1400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)",
+        "[.WebGL-0x429400d0e600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+        "[.WebGL-0x429400637800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)",
         "HGRC art missing: Failed to fetch. Using the code-made look.",
         "HGRC art missing: asphalt-nor_gl-1k.jpg did not load. Using the code-made look."
       ],
       "blockedRequests": 4,
-      "requests": 1325
+      "requests": 1760
     },
     {
       "name": "guest",
@@ -958,6 +1010,9 @@
         "Failed to load resource: the server responded with a status of 404 (Not Found)"
       ],
       "warnings": [
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
+        "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
         "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
         "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
         "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio",
