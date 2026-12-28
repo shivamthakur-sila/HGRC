@@ -100,7 +100,7 @@ export class GameSession {
       this.auto = null; // Auto quality is for the 3D view only
     }
     this.mini = this.view.kind === '2d' ? this.view : new View2D(document.createElement('canvas'), { world: { envelopes: [], graph: { segments: [] }, buildings: [], trees: [] }, track: this.race.track });
-    this.hud = new Hud(this.hudRoot, this.players.map((p) => ({ carId: p.carId, name: p.name, hands: p.input.kind === 'hands', preview: p.input.kind === 'hands' && settings.hands.showPreview && !this.ar })), { maxSpeed: CAR.maxSpeed });
+    this.hud = new Hud(this.hudRoot, this.players.map((p) => ({ carId: p.carId, name: p.name, hands: p.input.kind === 'hands', preview: p.input.kind === 'hands' && settings.hands.showPreview && !this.ar })), { maxSpeed: CAR.maxSpeed * this.race.speedMul }); // the bar fills at this race's top speed
     this.layout();
     this.onResize = () => this.layout();
     window.addEventListener('resize', this.onResize);
@@ -199,7 +199,7 @@ export class GameSession {
     // engine sound for local cars
     this.players.forEach((p, i) => {
       const car = this.race.byId.get(p.carId);
-      if (car) this.sound.updateEngine(p.carId, car.speed, inputs[i].throttle || 0, CAR.maxSpeed, this.players.length > 1 ? 0.6 : 1);
+      if (car) this.sound.updateEngine(p.carId, car.speed, inputs[i].throttle || 0, CAR.maxSpeed * this.race.speedMul, this.players.length > 1 ? 0.6 : 1);
     });
     if (this.race.phase === 'finished' && !this.ended) {
       this.ended = true;
@@ -288,7 +288,7 @@ export class GameSession {
     me.py = me.y;
     me.pa = me.angle;
     if (race.phase === 'racing' && !me.finished) {
-      stepCar(me, input, DT, effectMods(me));
+      stepCar(me, input, DT, effectMods(me, race.speedMul));
       collideWalls(me, race.track.wallGrid);
     }
     me.lastBrake = input.brake;
@@ -309,7 +309,7 @@ export class GameSession {
     const ack = msg.a?.[myId] ?? 0;
     if (race.phase === 'racing' && !me.finished) {
       for (const h of this.net.pendingAfter(ack)) {
-        stepCar(me, h.input, DT, effectMods(me));
+        stepCar(me, h.input, DT, effectMods(me, race.speedMul));
         collideWalls(me, race.track.wallGrid);
       }
       const err = Math.hypot(me.x - keep.x, me.y - keep.y);

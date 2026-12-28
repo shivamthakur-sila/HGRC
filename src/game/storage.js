@@ -18,6 +18,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   items: true,
   mapId: 'oval-raceway',
   laps: 0, // 0 = the map's own lap count
+  raceSpeed: 'medium', // 'slow' | 'medium' | 'fast' for every car (D-011, 2026-12-28); also for older saved settings
   ar: false,
   rotate2d: true,
   hands: { throttle: 'auto', fullLockDeg: 45, deadZoneDeg: 3, invert: false, showPreview: true, pauseWhenLost: true },
@@ -71,12 +72,18 @@ export function deleteCustomMap(id) {
   );
 }
 
-export function loadGhost(mapId, laps) {
-  return read(GHOST_PREFIX + mapId + '.' + laps, null);
+// Ghosts are kept per race speed. Ghosts saved before race speeds existed were set at today's Fast,
+// so Fast keeps their key and the other speeds add theirs.
+function ghostKey(mapId, laps, speed) {
+  return GHOST_PREFIX + mapId + '.' + laps + (speed && speed !== 'fast' ? '.' + speed : '');
 }
 
-export function saveGhost(mapId, laps, ghost) {
-  return write(GHOST_PREFIX + mapId + '.' + laps, ghost);
+export function loadGhost(mapId, laps, speed = 'fast') {
+  return read(ghostKey(mapId, laps, speed), null);
+}
+
+export function saveGhost(mapId, laps, ghost, speed = 'fast') {
+  return write(ghostKey(mapId, laps, speed), ghost);
 }
 
 export function clearAll() {

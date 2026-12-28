@@ -260,6 +260,8 @@ function openSetup(mode) {
   $('opt-diff').value = s.difficulty;
   $('opt-classic').checked = s.classicBrain;
   $('opt-items').checked = s.items;
+  $('opt-speed').value = s.raceSpeed;
+  if (!$('opt-speed').value) $('opt-speed').value = 'medium';
   $('opt-renderer').value = s.renderer;
   $('opt-quality').value = s.quality;
   $('opt-sky').value = s.sky || 'day';
@@ -314,6 +316,7 @@ function readSetup() {
   s.difficulty = $('opt-diff').value;
   s.classicBrain = $('opt-classic').checked;
   s.items = $('opt-items').checked;
+  s.raceSpeed = $('opt-speed').value;
   s.renderer = $('opt-renderer').value;
   s.quality = $('opt-quality').value;
   s.sky = $('opt-sky').value;
@@ -500,13 +503,13 @@ async function startLocal(cfg) {
   let entrants;
   let ghost = null;
   if (cfg.mode === 'trial') {
-    ghost = loadGhost(entry.id, s.laps || 1);
+    ghost = loadGhost(entry.id, s.laps || 1, s.raceSpeed);
     entrants = [...humans];
     if (ghost) entrants.push({ id: 'ghost', name: `Ghost ${formatTime(ghost.time)}`, kind: 'ghost', color: '#ffffff' });
   } else {
     entrants = [...aiEntrants(s.aiCount, s), ...humans]; // humans start at the back of the grid
   }
-  const { loaded, race, drivers } = await buildRace(data, entrants, { laps: s.laps, items: cfg.mode !== 'trial' && s.items, seed: randomSeed() });
+  const { loaded, race, drivers } = await buildRace(data, entrants, { laps: s.laps, items: cfg.mode !== 'trial' && s.items, seed: randomSeed(), speed: s.raceSpeed });
   const players = humans.map((h, i) => ({ carId: h.id, name: h.name, input: state.inputs[i] }));
   await runSession({ loaded, race, drivers, players, role: 'local', ghost, record: cfg.mode === 'trial', mapEntry: entry });
 }
@@ -596,9 +599,10 @@ function endRace(results, session, o) {
   if (o.record) {
     const g = session.ghostResult();
     const laps = state.settings.laps || 1;
-    const prev = loadGhost(o.mapEntry.id, laps);
+    const speed = o.race.speed; // records and ghosts are kept per race speed
+    const prev = loadGhost(o.mapEntry.id, laps, speed);
     if (g && (!prev || g.time < prev.time)) {
-      saveGhost(o.mapEntry.id, laps, g);
+      saveGhost(o.mapEntry.id, laps, g, speed);
       note = prev ? `New record! ${formatTime(g.time)} beats ${formatTime(prev.time)}. Your ghost was saved.` : `First time set: ${formatTime(g.time)}. Race again to chase your ghost.`;
     } else if (g && prev) note = `${formatTime(g.time)}. Record to beat: ${formatTime(prev.time)}.`;
   }
@@ -800,7 +804,8 @@ async function hostStart() {
       { id: 'h', name: s.names[0], kind: 'human', peer: 'h', color: HUMAN_COLORS[0] },
       ...peers.map((p, i) => ({ id: p.peerId, name: p.name, kind: 'human', peer: p.peerId, color: HUMAN_COLORS[(i + 1) % HUMAN_COLORS.length] })),
     ];
-    const config = { mapData: data, laps: s.laps, items: s.items, seed: randomSeed(), entrants };
+    // the host's race speed goes to everyone with the start message (D-011)
+    const config = { mapData: data, laps: s.laps, items: s.items, seed: randomSeed(), speed: s.raceSpeed, entrants };
     $('online-status').textContent = 'Sending the map to everyone…';
     await host.startRace(config);
     const local = entrants.map((en) => ({ ...en, kind: en.kind === 'human' ? (en.peer === 'h' ? 'local' : 'remote') : en.kind }));

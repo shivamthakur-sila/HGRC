@@ -16,7 +16,7 @@ Object.defineProperty(globalThis, 'localStorage', {
     },
   },
 });
-const { loadSettings } = await import('../src/game/storage.js');
+const { loadSettings, loadGhost, saveGhost } = await import('../src/game/storage.js');
 
 test('settings saved before Auto quality: the old default Medium becomes Auto', () => {
   // before the visual overhaul Medium was the default, and every Start saved it; there was no autoStep
@@ -31,4 +31,27 @@ test('settings saved since Auto quality keep the chosen level, Medium included',
   assert.equal(loadSettings().quality, 'medium');
   store.set('hgrc.settings.v1', JSON.stringify({ quality: 'high' }));
   assert.equal(loadSettings().quality, 'high');
+});
+
+test('race speed defaults to Medium, also for saved settings without it', () => {
+  store.clear();
+  assert.equal(loadSettings().raceSpeed, 'medium');
+  store.set('hgrc.settings.v1', JSON.stringify({ quality: 'high', laps: 3 }));
+  assert.equal(loadSettings().raceSpeed, 'medium');
+  store.set('hgrc.settings.v1', JSON.stringify({ raceSpeed: 'slow' }));
+  assert.equal(loadSettings().raceSpeed, 'slow');
+});
+
+test('ghosts are kept per race speed; ghosts saved before are the Fast ones', () => {
+  store.clear();
+  const old = { time: 61.5, frames: [] };
+  store.set('hgrc.ghost.v1.oval-raceway.3', JSON.stringify(old)); // saved before race speeds existed
+  assert.deepEqual(loadGhost('oval-raceway', 3, 'fast'), old);
+  assert.deepEqual(loadGhost('oval-raceway', 3), old, 'no speed given = Fast');
+  assert.equal(loadGhost('oval-raceway', 3, 'medium'), null);
+  const slow = { time: 88.25, frames: [] };
+  saveGhost('oval-raceway', 3, slow, 'slow');
+  assert.deepEqual(loadGhost('oval-raceway', 3, 'slow'), slow);
+  assert.deepEqual(loadGhost('oval-raceway', 3, 'fast'), old, 'the Fast ghost is untouched');
+  assert.equal(loadGhost('oval-raceway', 3, 'medium'), null);
 });

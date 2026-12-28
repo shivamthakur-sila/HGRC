@@ -297,6 +297,33 @@ async function main() {
       await page.click('#btn-quit');
     };
 
+    await test('set-up: race speed is on the set-up screen, Medium by default, and Slow slows every car', async () => {
+      await page.click('[data-mode=ai]');
+      await page.waitFor(`document.querySelector('#screen-setup.active') && document.querySelectorAll('.map-item').length`, 10000, 'setup');
+      const def = await page.eval(`(() => { const s = document.getElementById('opt-speed'); return s ? { value: s.value, options: [...s.options].map((o) => o.value + '=' + o.textContent) } : null; })()`);
+      expect(def && def.value === 'medium' && def.options.length === 3, 'Race speed choice, Medium by default', def);
+      await page.click('.map-item[data-id="oval-raceway"]');
+      await page.set('#opt-renderer', '2d');
+      await page.set('#opt-ai', '3');
+      await page.set('#ctl-0', 'keyboard');
+      await page.set('#opt-quality', 'low');
+      await page.set('#opt-speed', 'slow');
+      await page.click('#btn-start');
+      await page.waitFor(`window.__hgrc.session && window.__hgrc.session.race.phase === 'racing'`, 15000, 'GO');
+      await page.eval(`(() => { window.__topSpeed = 0; const r = window.__hgrc.session.race; const tick = () => { if (window.__hgrc.session?.race !== r) return; for (const c of r.cars) window.__topSpeed = Math.max(window.__topSpeed, c.speed); requestAnimationFrame(tick); }; tick(); return true; })()`);
+      await page.key('ArrowUp', 'keyDown');
+      await sleep(6000);
+      await page.key('ArrowUp', 'keyUp');
+      const st = await page.eval(`(() => { const s = window.__hgrc.session; return { speed: s.race.speed, mul: s.race.speedMul, hudMax: s.hud.maxSpeed, top: Math.round(window.__topSpeed), mine: Math.round(s.race.byId.get('P1').speed), saved: JSON.parse(localStorage.getItem('hgrc.settings.v1')).raceSpeed }; })()`);
+      await quit();
+      // later cases race at the default speed
+      await page.eval(`(() => { const s = JSON.parse(localStorage.getItem('hgrc.settings.v1')); s.raceSpeed = 'medium'; localStorage.setItem('hgrc.settings.v1', JSON.stringify(s)); window.__hgrc.settings.raceSpeed = 'medium'; return true; })()`);
+      expect(st.speed === 'slow' && st.mul === 0.6 && st.saved === 'slow', 'the race uses the chosen speed', st);
+      expect(Math.abs(st.hudMax - 420 * 0.6) < 0.01, 'the HUD speed bar fills at the race top speed', st);
+      expect(st.top <= 253 && st.mine > 150, 'no car goes past 90 km/h, and the player still drives', st);
+      return st;
+    });
+
     await test('race vs AI in the 2D view: keyboard drives the car', async () => {
       await startRace(page, { renderer: '2d' });
       await page.waitFor(`window.__hgrc.session && window.__hgrc.session.race.phase === 'racing'`, 15000, 'GO');
@@ -1009,11 +1036,13 @@ async function main() {
       await host.set('#opt-renderer', '2d');
       await host.set('#ctl-0', 'keyboard');
       await host.set('#opt-ai', '2');
+      await host.set('#opt-speed', 'slow'); // the host's race speed applies to everyone (D-011)
       await host.click('#btn-host');
       const code = await host.waitFor(`document.getElementById('room-code').textContent`, 10000, 'room code');
       await guest.click('[data-mode=online]');
       await guest.set('#opt-renderer', '2d');
       await guest.set('#ctl-0', 'keyboard');
+      await guest.set('#opt-speed', 'fast'); // the guest's own choice is not used
       await guest.eval(`document.getElementById('join-code').value = ${JSON.stringify(code)}`);
       await guest.click('#btn-join');
       await host.waitFor(`document.querySelectorAll('#lobby li.on').length === 2`, 20000, 'guest connected');
@@ -1031,7 +1060,7 @@ async function main() {
       const h0 = await host.eval('window.__hgrc.session.race.time');
       await host.waitFor(`window.__hgrc.session.race.time > ${h0 + 3}`, 60000, '3 s of host race time');
       const hostView = await host.eval(`(() => { const r = window.__hgrc.session.race; return r.cars.map(c => ({ id: c.id, kind: c.kind, progress: Math.round(c.progress) })); })()`);
-      const guestView = await guest.eval(`(() => { const s = window.__hgrc.session; const r = s.race; return { me: s.players[0].carId, cars: r.cars.map(c => ({ id: c.id, kind: c.kind, x: Math.round(c.x), progress: Math.round(c.progress) })) }; })()`);
+      const guestView = await guest.eval(`(() => { const s = window.__hgrc.session; const r = s.race; return { me: s.players[0].carId, speed: r.speed, mul: r.speedMul, hudMax: s.hud.maxSpeed, cars: r.cars.map(c => ({ id: c.id, kind: c.kind, x: Math.round(c.x), progress: Math.round(c.progress) })) }; })()`);
       shots.push(await guest.shot('online-guest.png'));
       shots.push(await host.shot('online-host.png'));
       await guest.key('ArrowUp', 'keyUp');
@@ -1039,6 +1068,8 @@ async function main() {
       await guest.click('#btn-pause');
       const menu = await guest.eval(`({ open: !document.getElementById('pause').hidden, title: document.getElementById('pause-title').textContent, phase: window.__hgrc.session.race.phase })`);
       if (!menu.open || menu.title !== 'Online race' || menu.phase !== 'racing') throw new Error('online race menu: ' + JSON.stringify(menu));
+      // later cases race at the default speed (both tabs share this origin's storage)
+      await guest.eval(`(() => { const s = JSON.parse(localStorage.getItem('hgrc.settings.v1')); s.raceSpeed = 'medium'; localStorage.setItem('hgrc.settings.v1', JSON.stringify(s)); return true; })()`);
       // stop both races: windows left racing share the software GPU and starve later tests
       await guest.close();
       await host.goto('about:blank');
@@ -1046,7 +1077,8 @@ async function main() {
       if (!guestCarOnHost || guestCarOnHost.progress < 100) throw new Error('guest input did not reach the host: ' + JSON.stringify({ hostView, guestView }));
       const aiOnGuest = guestView.cars.filter((c) => c.kind === 'ai');
       if (!aiOnGuest.some((c) => c.progress > 100)) throw new Error('guest did not receive snapshots: ' + JSON.stringify(guestView));
-      return { code, hostView, guestMe: guestView.me, menu };
+      expect(guestView.speed === 'slow' && guestView.mul === 0.6 && Math.abs(guestView.hudMax - 252) < 0.01, "the guest races at the host's speed", { speed: guestView.speed, mul: guestView.mul, hudMax: guestView.hudMax });
+      return { code, hostView, guestMe: guestView.me, guestSpeed: guestView.speed, menu };
     });
 
     await test('map editor: draw a loop, route it, save and test drive', async () => {
