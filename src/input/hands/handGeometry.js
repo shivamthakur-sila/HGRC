@@ -56,6 +56,22 @@ export function curl(lm, aspect) {
   return curled / FINGERS.length;
 }
 
+/**
+ * How closed the hand is, smoothly: 0 = open, 1 = fist (D-011, 2026-12-28). Per finger, r = (tip to
+ * wrist) / (middle joint to wrist): about 1.4 when straight, under 1 when curled.
+ */
+export const CLOSURE_OPEN_R = 1.3;
+export const CLOSURE_SHUT_R = 0.9;
+export function closure(lm, aspect) {
+  const w = toScreen(lm[WRIST], aspect);
+  let sum = 0;
+  for (const [pip, tip] of FINGERS) {
+    const r = dist(toScreen(lm[tip], aspect), w) / Math.max(1e-6, dist(toScreen(lm[pip], aspect), w));
+    sum += Math.min(1, Math.max(0, (CLOSURE_OPEN_R - r) / (CLOSURE_OPEN_R - CLOSURE_SHUT_R)));
+  }
+  return sum / FINGERS.length;
+}
+
 export function isFist(lm, aspect) {
   return curl(lm, aspect) >= 0.75;
 }

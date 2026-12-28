@@ -3,12 +3,13 @@
 //
 // Two-hand wheel (default): steering angle = tilt of the line between the two palm centres.
 // One-hand: steering = tilt of the knuckle line.
-// Both schemes: fist(s) = brake (held when stopped = reverse); a pinch = use item.
+// Both schemes: fist(s) = brake (held when stopped = reverse); half-closed hands brake gently
+// (D-011); a pinch = use item.
 // Throttle modes: 'auto' (always accelerate unless braking), 'push' (hands towards the camera
 // = accelerate, away = brake), 'pinch' (pinch strength = throttle; fists brake; items are
 // then used automatically, see `autoItem`).
 import { OneEuroFilter } from './oneEuro.js';
-import { curl, handSize, knuckleAngle, palmCenter, pinchRatio, validLandmarks, wrapAngle } from './handGeometry.js';
+import { closure, curl, handSize, knuckleAngle, palmCenter, pinchRatio, validLandmarks, wrapAngle } from './handGeometry.js';
 
 export const HAND_DEFAULTS = Object.freeze({
   scheme: 'two', // 'two' | 'one'
@@ -26,6 +27,9 @@ const LOST_LONG_MS = 2000;
 const CALIBRATION_MS = 1000;
 const CALIBRATION_MAX_MS = 3000; // slow trackers: finish with what arrived by then
 const RAD = 180 / Math.PI;
+// graded brake from how closed the hands are (0 open .. 1 fist): relaxed hands do nothing
+const BRAKE_FROM = 0.35;
+const BRAKE_SPAN = 0.5; // full brake from 0.85
 
 const median = (arr) => {
   const a = [...arr].sort((x, y) => x - y);
@@ -194,6 +198,10 @@ export class HandSteering {
     else if (this.pinchOn && (pr > 0.45 || allFist)) this.pinchOn = false;
     this.debug.fist = this.fist;
     this.debug.pinch = this.pinchOn;
+    // the wheel brakes when both hands close, so the less closed hand counts
+    const closed = Math.min(...sel.map((h) => closure(h.landmarks, aspect)));
+    const graded = Math.min(1, Math.max(0, (closed - BRAKE_FROM) / BRAKE_SPAN));
+    this.debug.closed = closed;
 
     let throttle = 0;
     let brake = 0;
@@ -211,6 +219,15 @@ export class HandSteering {
       throttle = Math.max(0, Math.min(1, (0.6 - pr) / 0.35));
     }
     if (!brake) allowReverse = false;
+    // half-closed hands: a gentle brake with the gas off, never reverse. Pinch mode keeps fists
+    // only, because a pinch curls the index finger.
+    if (!this.fist && o.throttle !== 'pinch' && graded > 0) {
+      throttle = 0;
+      if (graded > brake) {
+        brake = graded;
+        allowReverse = false;
+      }
+    }
 
     const minScore = Math.min(...sel.map((h) => h.score));
     this.quality = minScore >= 0.75 ? 'good' : 'fair';

@@ -2,11 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HandSteering } from '../src/input/hands/handSteering.js';
 import { OneEuroFilter } from '../src/input/hands/oneEuro.js';
-import { curl, pinchRatio, palmCenter } from '../src/input/hands/handGeometry.js';
+import { curl, closure, pinchRatio, palmCenter } from '../src/input/hands/handGeometry.js';
 import { handChecklist } from '../src/input/hands/checklist.js';
 import { cornerLift } from '../src/input/cornerLift.js';
 
-// Synthetic hand: 21 landmarks in normalised image coordinates. `pose` = 'open' | 'fist' | 'pinch'.
+// Synthetic hand: 21 landmarks in normalised image coordinates. `pose` = 'open' | 'fist' | 'half' | 'pinch'.
 function hand(cx, cy, { size = 0.12, roll = 0, pose = 'open', flip = false } = {}) {
   const pts = [];
   const local = [
@@ -22,6 +22,13 @@ function hand(cx, cy, { size = 0.12, roll = 0, pose = 'open', flip = false } = {
     for (const [pip, tip] of [[6, 8], [10, 12], [14, 16], [18, 20]]) {
       local[tip] = [local[pip][0], local[pip][1] + 0.45];
       local[tip - 1] = [local[pip][0], local[pip][1] + 0.2];
+    }
+  }
+  if (pose === 'half') {
+    // half-closed: each tip just past its middle joint, so the fingers are bent but not a fist
+    for (const [pip, tip] of [[6, 8], [10, 12], [14, 16], [18, 20]]) {
+      local[tip] = [local[pip][0], local[pip][1] - 0.08];
+      local[tip - 1] = [local[pip][0], local[pip][1] - 0.04];
     }
   }
   if (pose === 'pinch') local[4] = [...local[8]];
@@ -269,4 +276,57 @@ test('Automatic hand gas marks its input for the corner lift; Push and Pinch do 
     const t = feed(st, Array(10).fill(wheel(0)));
     assert.equal(st.output(t).cornerLift === true, marked, throttle);
   }
+});
+
+// ---- braking grows as the hands close (D-011, 2026-12-28) ----
+
+test('closure: open hand 0, fist 1, half-closed in between', () => {
+  assert.equal(closure(hand(0.5, 0.5).landmarks, ASPECT), 0);
+  assert.equal(closure(hand(0.5, 0.5, { pose: 'fist' }).landmarks, ASPECT), 1);
+  const half = closure(hand(0.5, 0.5, { pose: 'half' }).landmarks, ASPECT);
+  assert.ok(half > 0.4 && half < 0.7, `half-closed ${half}`);
+  assert.equal(curl(hand(0.5, 0.5, { pose: 'half' }).landmarks, ASPECT), 0, 'half-closed is not a fist');
+  const turned = closure(hand(0.5, 0.5, { pose: 'half', roll: 0.6, flip: true }).landmarks, ASPECT);
+  assert.ok(Math.abs(turned - half) < 1e-9, `the same when turned or flipped: ${turned} vs ${half}`);
+});
+
+test("half-closed hands brake gently with no gas and no reverse; open hands don't brake; fists still brake fully", () => {
+  const schemes = [
+    ['wheel', {}, (pose) => wheel(0, { pose })],
+    ['one hand', { scheme: 'one' }, (pose) => [hand(0.75, 0.5, { pose })]],
+  ];
+  for (const [name, opts, make] of schemes) {
+    const st = new HandSteering(opts);
+    let t = feed(st, Array(6).fill(make('open')));
+    let o = st.output(t);
+    assert.equal(o.brake, 0, `${name}: open`);
+    assert.equal(o.throttle, 1, `${name}: open`);
+    t = feed(st, Array(6).fill(make('half')), t);
+    o = st.output(t);
+    assert.ok(o.brake > 0.1 && o.brake < 0.8, `${name}: half-closed brake ${o.brake}`);
+    assert.equal(o.throttle, 0, `${name}: no gas while braking`);
+    assert.equal(o.allowReverse, false, `${name}: a gentle brake never reverses`);
+    t = feed(st, Array(6).fill(make('fist')), t);
+    o = st.output(t);
+    assert.equal(o.brake, 1, `${name}: fist`);
+    assert.equal(o.allowReverse, true, `${name}: fist held = reverse`);
+  }
+  // the wheel brakes when both hands close: one half-closed hand next to an open one does nothing
+  const st = new HandSteering();
+  const [halfLeft] = wheel(0, { pose: 'half' });
+  const [, openRight] = wheel(0);
+  const t = feed(st, Array(6).fill([halfLeft, openRight]));
+  assert.equal(st.output(t).brake, 0);
+});
+
+test('Push mode uses the graded brake too; Pinch to accelerate keeps fists-only braking', () => {
+  const push = new HandSteering({ throttle: 'push' });
+  let t = feed(push, Array(6).fill(wheel(0, { pose: 'half' })));
+  let o = push.output(t);
+  assert.ok(o.brake > 0.1 && o.throttle === 0, JSON.stringify(o));
+  const pinch = new HandSteering({ throttle: 'pinch' });
+  t = feed(pinch, Array(6).fill(wheel(0, { pose: 'half' })));
+  assert.equal(pinch.output(t).brake, 0, 'a pinch curls the index finger, so pinch mode brakes with fists only');
+  t = feed(pinch, Array(6).fill(wheel(0, { pose: 'fist' })), t);
+  assert.equal(pinch.output(t).brake, 1);
 });
