@@ -2,6 +2,7 @@
 // time-trial ghosts and the online host/client roles.
 import { DT, CAR, stepCar, collideWalls } from '../sim/car.js';
 import { effectMods } from '../sim/items.js';
+import { cornerLift } from '../input/cornerLift.js';
 import { NEUTRAL_INPUT } from '../sim/race.js';
 import { View2D } from '../render/view2d.js';
 import { Hud } from '../ui/hud.js';
@@ -129,9 +130,12 @@ export class GameSession {
   }
 
   #pollInputs(now) {
+    const vTop = CAR.maxSpeed * this.race.speedMul;
     return this.players.map((p) => {
-      const i = p.input.poll(now);
-      return i || NEUTRAL_INPUT;
+      const i = p.input.poll(now) || NEUTRAL_INPUT;
+      const car = this.race.byId.get(p.carId);
+      // before the race uses it or sends it to the host, so online races see the same input
+      return car ? cornerLift(i, car.speed, vTop) : i;
     });
   }
 

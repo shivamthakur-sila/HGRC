@@ -215,7 +215,8 @@ export class HandSteering {
     const minScore = Math.min(...sel.map((h) => h.score));
     this.quality = minScore >= 0.75 ? 'good' : 'fair';
     this.lastSeen = t;
-    this.held = { steer: x, throttle, brake, action, allowReverse, autoItem: this.autoItem };
+    // cornerLift: the session eases the automatic gas in hard corners at speed (input/cornerLift.js)
+    this.held = { steer: x, throttle, brake, action, allowReverse, autoItem: this.autoItem, cornerLift: o.throttle === 'auto' };
   }
 
   #push(sz) {

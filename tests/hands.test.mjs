@@ -4,6 +4,7 @@ import { HandSteering } from '../src/input/hands/handSteering.js';
 import { OneEuroFilter } from '../src/input/hands/oneEuro.js';
 import { curl, pinchRatio, palmCenter } from '../src/input/hands/handGeometry.js';
 import { handChecklist } from '../src/input/hands/checklist.js';
+import { cornerLift } from '../src/input/cornerLift.js';
 
 // Synthetic hand: 21 landmarks in normalised image coordinates. `pose` = 'open' | 'fist' | 'pinch'.
 function hand(cx, cy, { size = 0.12, roll = 0, pose = 'open', flip = false } = {}) {
@@ -229,4 +230,43 @@ test('hand check list: seen, level and ready follow the hands; calibrating block
   assert.equal(handChecklist([{ tracked: true, steer: 0 }, { tracked: false, steer: 0 }], { calibrating: false, calibrated: false }).seen, false);
   assert.equal(handChecklist([{ tracked: true, steer: 0 }], { calibrating: true, calibrated: false }).ready, false);
   assert.equal(handChecklist([{ tracked: true, steer: 0 }], { calibrating: false, calibrated: true }).calibrated, true);
+});
+
+// ---- automatic gas eases off in corners (D-011, 2026-12-28) ----
+
+test('corner lift: steering hard at speed lifts the gas and brakes lightly', () => {
+  const input = { steer: 0.8, throttle: 1, brake: 0, cornerLift: true };
+  const out = cornerLift(input, 400, 420);
+  assert.ok(out.throttle < 1e-9, `throttle ${out.throttle}`);
+  assert.ok(Math.abs(out.brake - 0.1) < 1e-9, `brake ${out.brake}`);
+  assert.equal(input.throttle, 1, 'the input itself is not changed');
+  // halfway in both: steer 0.575 (half of 0.35..0.8) at 0.7 of the top speed (full speed part)
+  const mid = cornerLift({ steer: -0.575, throttle: 1, brake: 0, cornerLift: true }, 0.7 * 420, 420);
+  assert.ok(Math.abs(mid.throttle - 0.5) < 1e-9 && Math.abs(mid.brake - 0.05) < 1e-9, JSON.stringify(mid));
+  // the speed part follows the race's own top speed (Slow: 252)
+  const slowRace = cornerLift({ steer: 1, throttle: 1, brake: 0, cornerLift: true }, 0.7 * 252, 252);
+  assert.ok(slowRace.throttle < 1e-9, `throttle ${slowRace.throttle}`);
+});
+
+test('corner lift: no change when slow, when steering gently, or when the input is not marked', () => {
+  const slow = cornerLift({ steer: 1, throttle: 1, brake: 0, cornerLift: true }, 150, 420); // under 0.45 of the top speed
+  assert.equal(slow.throttle, 1, 'a slow car can still turn around under gas');
+  assert.equal(slow.brake, 0);
+  const gentle = cornerLift({ steer: 0.3, throttle: 1, brake: 0, cornerLift: true }, 400, 420);
+  assert.equal(gentle.throttle, 1);
+  assert.equal(gentle.brake, 0);
+  const unmarked = { steer: 1, throttle: 1, brake: 0 };
+  assert.equal(cornerLift(unmarked, 400, 420), unmarked, 'keyboard, gamepad and the other hand modes are untouched');
+  const braking = cornerLift({ steer: 1, throttle: 0, brake: 1, cornerLift: true }, 400, 420);
+  assert.equal(braking.brake, 1, 'a harder brake stays');
+  const reversing = cornerLift({ steer: 1, throttle: 0, brake: 1, cornerLift: true }, -100, 420);
+  assert.equal(reversing.brake, 1);
+});
+
+test('Automatic hand gas marks its input for the corner lift; Push and Pinch do not', () => {
+  for (const [throttle, marked] of [['auto', true], ['push', false], ['pinch', false]]) {
+    const st = new HandSteering({ throttle });
+    const t = feed(st, Array(10).fill(wheel(0)));
+    assert.equal(st.output(t).cornerLift === true, marked, throttle);
+  }
 });
