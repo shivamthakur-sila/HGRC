@@ -21,15 +21,15 @@ export function aiEntrants(count, s) {
   return out;
 }
 
-export async function buildRace(data, entrants, { laps, items, seed }) {
+export async function buildRace(data, entrants, { laps, items, seed, speed }) {
   const loaded = loadMap(data);
   const track = new Track(loaded.graph, { ...loaded.trackSpec }, loaded.params);
-  const race = new Race({ track, entrants, seed, items, laps: laps || undefined });
+  const race = new Race({ track, entrants, seed, items, laps: laps || undefined, speed: speed || 'fast' });
   const rng = createRng(seed ^ 0x5bd1e995);
   const drivers = new Map();
   for (const e of entrants) {
     if (e.kind !== 'ai' || e.remoteAi) continue;
-    drivers.set(e.id, e.level === 'classic' ? new NeuralDriver(track) : new AIDriver(track, e.level, rng));
+    drivers.set(e.id, e.level === 'classic' ? new NeuralDriver(track) : new AIDriver(track, e.level, rng, race.speedMul));
   }
   return { loaded, track, race, drivers };
 }

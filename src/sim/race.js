@@ -1,7 +1,7 @@
 // Race rules: countdown, laps, positions, finish, wrong-way, respawn, pickups and items.
 // Deterministic: the same track, entrants, seed and input sequence give the same result.
 import { createRng } from '../core/rng.js';
-import { CAR, DT, collideCars, collideWalls, createCar, forwardOf, stepCar } from './car.js';
+import { CAR, DT, collideCars, collideWalls, createCar, forwardOf, raceSpeedMul, stepCar } from './car.js';
 import { ITEMS, ITEM_CODES, PICKUP_RADIUS, PICKUP_RESPAWN, createPickups, effectMods, rollItem } from './items.js';
 import { Track } from '../maps/track.js';
 
@@ -18,9 +18,12 @@ export class Race {
    * @param {number} [o.seed]
    * @param {boolean} [o.items]
    * @param {number} [o.laps]  overrides the map's lap count (circuits)
+   * @param {string} [o.speed] race speed for every car: 'slow' | 'medium' | 'fast' (D-011)
    */
-  constructor({ track, entrants, seed = 1, items = true, laps, countdown = COUNTDOWN }) {
+  constructor({ track, entrants, seed = 1, items = true, laps, countdown = COUNTDOWN, speed = 'fast' }) {
     this.track = track;
+    this.speed = speed;
+    this.speedMul = raceSpeedMul(speed);
     if (laps && track.closed) {
       track.laps = laps;
       track.raceDistance = track.length * laps;
@@ -86,7 +89,7 @@ export class Race {
       let input = inputs.get(car.id) || NEUTRAL_INPUT;
       if (car.finished) input = { steer: input.steer * 0.5, throttle: 0, brake: 0.25, allowReverse: false };
       this.#effects(car, input, dt);
-      stepCar(car, input, dt, effectMods(car));
+      stepCar(car, input, dt, effectMods(car, this.speedMul));
       const hit = collideWalls(car, this.track.wallGrid);
       if (hit > 0.25) this.events.push({ type: 'hit', id: car.id, strength: hit });
       car.hit = Math.max(car.hit - dt * 3, hit);

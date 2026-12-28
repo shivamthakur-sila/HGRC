@@ -21,6 +21,17 @@ export const CAR = Object.freeze({
 
 export const DT = 1 / 60;
 
+/**
+ * Race speed (D-011, 2026-12-28): a factor on every car's top speed and acceleration, chosen on the
+ * set-up screen. Slow ~ 90 km/h, Medium ~ 120 km/h, Fast ~ 150 km/h (today's car). Brakes and grip stay.
+ */
+export const RACE_SPEEDS = Object.freeze({ slow: 0.6, medium: 0.8, fast: 1 });
+
+/** The factor for a race speed name; unknown names race at Fast. */
+export function raceSpeedMul(name) {
+  return Object.hasOwn(RACE_SPEEDS, name) ? RACE_SPEEDS[name] : 1;
+}
+
 export function createCar({ id, name = id, color = '#e33', kind = 'ai', x = 0, y = 0, angle = 0 }) {
   return {
     id,

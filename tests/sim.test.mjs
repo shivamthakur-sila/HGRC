@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CAR, DT, createCar, stepCar, collideWalls, collideCars } from '../src/sim/car.js';
+import { CAR, DT, RACE_SPEEDS, raceSpeedMul, createCar, stepCar, collideWalls, collideCars } from '../src/sim/car.js';
 import { Race } from '../src/sim/race.js';
-import { rollItem } from '../src/sim/items.js';
+import { rollItem, effectMods } from '../src/sim/items.js';
 import { SegmentGrid } from '../src/sim/spatialGrid.js';
 import { Segment } from '../src/geometry/segment.js';
 import { Point } from '../src/geometry/point.js';
@@ -205,4 +205,63 @@ test('ghost recording plays back between frames', () => {
   const ghost = { x: 0, y: 0, angle: 0 };
   placeGhost(ghost, g, 0.5);
   assert.ok(ghost.y < -100 && ghost.y > -200);
+});
+
+// ---- race speed (D-011, 2026-12-28): Slow / Medium / Fast for every car ----
+
+test('race speed: Slow and Medium cap the top speed at 0.6 and 0.8 of Fast', () => {
+  for (const [name, k] of [['slow', 0.6], ['medium', 0.8], ['fast', 1]]) {
+    assert.equal(RACE_SPEEDS[name], k);
+    const car = createCar({ id: 'a' });
+    for (let i = 0; i < 60 * 10; i++) stepCar(car, { steer: 0, throttle: 1, brake: 0 }, DT, effectMods(car, k));
+    assert.ok(Math.abs(car.speed - CAR.maxSpeed * k) < 1, `${name}: top speed ${car.speed}`);
+  }
+});
+
+test('race speed: a boost multiplies on top', () => {
+  const m = effectMods({ boostT: 1, flashT: 0 }, 0.8);
+  assert.ok(Math.abs(m.speedMul - 1.35 * 0.8) < 1e-9, `speedMul ${m.speedMul}`);
+  assert.ok(Math.abs(m.accelMul - 2.2 * 0.8) < 1e-9, `accelMul ${m.accelMul}`);
+  assert.equal(effectMods({ boostT: 0, flashT: 0 }).speedMul, 1, 'no race speed given = Fast');
+});
+
+test('race speed: the race passes its speed to every car, and unknown names race at Fast', () => {
+  assert.equal(raceSpeedMul('warp'), 1);
+  assert.equal(raceSpeedMul(undefined), 1);
+  assert.equal(new Race({ track: trackFor('oval-raceway'), entrants: [{ id: 'a', kind: 'ai' }] }).speedMul, 1, 'the Race default is Fast');
+  const track = trackFor('oval-raceway');
+  const levels = ['hard', 'medium', 'easy'];
+  const race = new Race({ track, entrants: levels.map((l, i) => ({ id: 'c' + i, name: l, kind: 'ai' })), seed: 3, items: false, speed: 'slow' });
+  assert.equal(race.speed, 'slow');
+  assert.equal(race.speedMul, 0.6);
+  const rng = createRng(3);
+  const drivers = race.cars.map((c, i) => new AIDriver(track, levels[i], rng, race.speedMul));
+  let top = 0;
+  let ticks = 0;
+  while (race.phase !== 'finished' && ticks < 400 * 60) {
+    race.step(new Map(race.cars.map((c, i) => [c.id, drivers[i].decide(c, race)])));
+    race.drainEvents();
+    for (const c of race.cars) top = Math.max(top, c.speed);
+    ticks++;
+  }
+  assert.equal(race.phase, 'finished', 'the AI still finishes at Slow');
+  assert.ok(top <= CAR.maxSpeed * 0.6 + 1, `fastest car ${top.toFixed(1)}`);
+});
+
+test('race speed: AI corner speeds and boost check follow the race speed', () => {
+  const track = trackFor('oval-raceway');
+  const fast = new AIDriver(track, 'hard', createRng(1));
+  const slow = new AIDriver(track, 'hard', createRng(1), 0.6);
+  const max = (p) => p.reduce((a, b) => Math.max(a, b), 0);
+  assert.ok(max(slow.profile) <= CAR.maxSpeed * 0.985 * 0.6 + 1, `slow profile top ${max(slow.profile)}`);
+  assert.ok(max(fast.profile) > CAR.maxSpeed * 0.9, 'Fast keeps today\'s profile');
+  // boost: used on a straight near this race's own top speed
+  const car = createCar({ id: 'a' });
+  car.item = 'boost';
+  const race = { cars: [car] };
+  slow.itemT = 0.001;
+  const straight = track.samples.findIndex((s, i) => slow.profile[i] >= CAR.maxSpeed * 0.985 * 0.6 - 1);
+  const p = track.pointAt(track.samples[straight].s);
+  Object.assign(car, { x: p.rx, y: p.ry, idx: straight, s: track.samples[straight].s, speed: 200, angle: Math.atan2(-p.tx, -p.ty) });
+  assert.equal(slow.decide(car, race).action, true, 'boost at Slow on a straight');
 });

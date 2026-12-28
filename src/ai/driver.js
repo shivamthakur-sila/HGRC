@@ -11,21 +11,23 @@ export const DIFFICULTY = Object.freeze({
 
 const profileCache = new WeakMap();
 
-function speedProfile(track, diff) {
+function speedProfile(track, diff, speedMul) {
   let byTrack = profileCache.get(track);
   if (!byTrack) profileCache.set(track, (byTrack = new Map()));
-  const key = `${diff.grip}|${diff.brake}|${diff.top}|${track.laps}`;
-  if (!byTrack.has(key)) byTrack.set(key, track.speedProfile(CAR.grip * diff.grip, CAR.brake * diff.brake, CAR.maxSpeed * diff.top));
+  const key = `${diff.grip}|${diff.brake}|${diff.top}|${track.laps}|${speedMul}`;
+  if (!byTrack.has(key)) byTrack.set(key, track.speedProfile(CAR.grip * diff.grip, CAR.brake * diff.brake, CAR.maxSpeed * diff.top * speedMul));
   return byTrack.get(key);
 }
 
 export class AIDriver {
-  constructor(track, difficulty = 'medium', rng) {
+  /** `speedMul` = the race speed (race.speedMul): the AI's top and corner speeds follow it. */
+  constructor(track, difficulty = 'medium', rng, speedMul = 1) {
     this.track = track;
     this.diff = DIFFICULTY[difficulty] || DIFFICULTY.medium;
     this.difficulty = difficulty in DIFFICULTY ? difficulty : 'medium';
     this.rng = rng;
-    this.profile = speedProfile(track, this.diff);
+    this.speedMul = speedMul;
+    this.profile = speedProfile(track, this.diff, speedMul);
     this.offset = 0; // lateral offset from the racing line (+ = right)
     this.targetOffset = 0;
     this.wobble = 0;
@@ -131,8 +133,8 @@ export class AIDriver {
       if (this.itemT <= 0) this.itemT = this.diff.item[0] + this.rng.next() * (this.diff.item[1] - this.diff.item[0]);
       this.itemT -= dt;
       if (this.itemT <= 0) {
-        // boost on a straight: near this level's own top speed (easy's top is 0.8 x maxSpeed)
-        if (car.item === 'boost') action = target >= CAR.maxSpeed * this.diff.top * 0.95 && Math.abs(steer) < 0.3;
+        // boost on a straight: near this level's own top speed at this race speed (easy's top is 0.8 x maxSpeed)
+        if (car.item === 'boost') action = target >= CAR.maxSpeed * this.diff.top * this.speedMul * 0.95 && Math.abs(steer) < 0.3;
         else if (car.item === 'flash') action = race.cars.some((o) => o !== car && o.kind !== 'ghost' && !o.finished && o.progress > car.progress && o.progress - car.progress < 1200);
         else action = true;
         if (!action) this.itemT = 0.3;

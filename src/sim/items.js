@@ -38,12 +38,12 @@ export function createPickups(track, rows = 3) {
   return out;
 }
 
-/** Driving modifiers from active effects. */
-export function effectMods(car) {
-  const mods = { speedMul: 1, accelMul: 1, gripMul: 1, steerMul: 1, throttleCap: 1 };
+/** Driving modifiers from active effects; `raceMul` is the race speed (RACE_SPEEDS in car.js). */
+export function effectMods(car, raceMul = 1) {
+  const mods = { speedMul: raceMul, accelMul: raceMul, gripMul: 1, steerMul: 1, throttleCap: 1 };
   if (car.boostT > 0) {
-    mods.speedMul = 1.35;
-    mods.accelMul = 2.2;
+    mods.speedMul = 1.35 * raceMul;
+    mods.accelMul = 2.2 * raceMul;
   }
   if (car.flashT > 0) {
     mods.steerMul = 0.65;
