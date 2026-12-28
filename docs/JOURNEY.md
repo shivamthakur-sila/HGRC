@@ -271,6 +271,7 @@ At the time of this entry, everything was in the working tree and **not committe
   - Details: [current/known-issues.md §3d](current/known-issues.md#3d-found-by-the-final-review-of-the-visual-overhaul-and-fixed-on-2026-12-28).
 - **Not built:** the design's "race scene stays behind the results, dimmed" (spec 5.2). Plan Task 7 had dropped it without a record. It is cosmetic, so it goes to the owner as a question.
 - **Seven minor findings deferred**, for example map cards losing keyboard focus, and no motion between screens.
+- **Committed locally** as `400c5b3` (explicit paths, never pushed, without `server/Untitled-1.py`). Every smaller decision made while building, the fixes and the deferred findings are kept in [blueprint/2026-12-27-visual-overhaul-rulings.md](blueprint/2026-12-27-visual-overhaul-rulings.md).
 - **Owner messages meanwhile:** "all done?", then "car is running to fast give some acceleration control aswell, im constantly colliding also sensi option", "done?", and "like we have braking mechanism do we have for slow or fast acceleration and dece;eration".
   - Answered: with the default hand setting the gas is always fully on and two fists brake fully. "Push hands forward to go" and gamepads give graded gas and braking, and the steering sensitivity slider is in Settings.
   - Proposed: a race speed for every car (Slow, Medium, Fast), automatic gas that eases off in corners, braking that grows with how tightly the fists close, and a clearer "Steering sensitivity" slider.
