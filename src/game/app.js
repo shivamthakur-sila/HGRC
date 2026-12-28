@@ -86,8 +86,9 @@ async function startMenuScene() {
     const step = s.autoStep ?? (matchMedia('(pointer: coarse)').matches ? 5 : 0);
     const quality = s.quality === 'auto' ? (step >= 5 ? 'low' : 'medium') : s.quality;
     const data = await mapData(entry);
-    // the art is cached in art.js, so the first race after the menu starts without downloading it
-    const art = quality === 'low' ? null : await (await import('../render/art.js')).loadArt({ sky: s.sky === 'sunset' ? 'sunset' : 'day' });
+    // the menu always shows the day sky (plan Task 16); the art is cached in art.js, so the first
+    // day race after the menu starts without downloading it
+    const art = quality === 'low' ? null : await (await import('../render/art.js')).loadArt({ sky: 'day' });
     if (token !== menuScene.token) return;
     const old = $('menu-scene');
     const canvas = old.cloneNode(false);

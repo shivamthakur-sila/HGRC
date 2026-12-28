@@ -1,6 +1,6 @@
 # Current controls
 
-> Status: describes the **new-app code of 2026-12-23**, committed locally on 2026-12-23 on branch `hand-steering-build` (not pushed; parent commit `f8ca25b`). Line references point at that commit. The classic app's controls (keyboard, phone tilt, blue markers) are in [../classic/controls.md](../classic/controls.md). The plan the hand steering was built from is [../blueprint/hand-steering-design.md](../blueprint/hand-steering-design.md).
+> Status: describes the **new-app code as of 2026-12-28** on branch `hand-steering-build`, after the visual overhaul (D-009). It is committed locally and not pushed. It was first written for the code of 2026-12-23 (parent commit `f8ca25b`). Line references point at the code as of 2026-12-28. Re-check them after any change: `npm run docs:check` catches anchors past the end of a file, not anchors that have shifted. The classic app's controls (keyboard, phone tilt, blue markers) are in [../classic/controls.md](../classic/controls.md). The plan the hand steering was built from is [../blueprint/hand-steering-design.md](../blueprint/hand-steering-design.md).
 > Runtime evidence comes from 2026-12-23: Windows 11, headless Chrome 159 with Chrome's **fake camera** (a test pattern, **no real hands**), and Node 24. See [../running-and-testing.md](../running-and-testing.md) and [../evidence/2026-12-23-smoke.json](../evidence/2026-12-23-smoke.json).
 > **Not verified at runtime:** steering with real hands, tilt or touch on a real phone, gamepads, and audio.
 
@@ -34,7 +34,7 @@ Every control is an object with `kind`, `label`, `poll(now)` and `dispose()`. Ha
 | `autoItem` | optional boolean | The race uses a held item at once, because this control has no item gesture. Hands set it in the `pinch` throttle mode. | [race.js:116-117](../../src/sim/race.js#L116-L117) |
 | `autoRespawn` | optional boolean | The race resets the car after **4 s** stuck or going the wrong way, because this control has no reset button. Hands and touch always set it. | [race.js:202-206](../../src/sim/race.js#L202-L206) |
 | `tracked` | boolean | The control is producing real input | Hands-lost resume, HUD, calibration screen |
-| `quality`, `lostMs`, `lostLong` | hands only | `'good'`, `'fair'`, `'poor'` or `'lost'`; ms since hands were last seen; lost for more than 2 s | [hud.js:125-130](../../src/ui/hud.js#L125-L130), [session.js:142-154](../../src/game/session.js#L142-L154) |
+| `quality`, `lostMs`, `lostLong` | hands only | `'good'`, `'fair'`, `'poor'` or `'lost'`; ms since hands were last seen; lost for more than 2 s | [hud.js:142-147](../../src/ui/hud.js#L142-L147), [session.js:142-154](../../src/game/session.js#L142-L154) |
 
 How the inputs reach the cars `[CODE]`:
 - `GameSession` polls each local input **once per animation frame** ([session.js:129-134](../../src/game/session.js#L129-L134)). It then runs every fixed 1/60 s step that is due, all with that same input. A frame runs at most 15 steps, and the frame time counted is capped at 0.25 s ([session.js:137-168](../../src/game/session.js#L137-L168)).
@@ -45,16 +45,16 @@ How the inputs reach the cars `[CODE]`:
 
 ## 2. Choosing controls ([app.js](../../src/game/app.js))
 - The setup screen has one select per player, filled from `CONTROLS` ([app.js:22-32](../../src/game/app.js#L22-L32)). There are 2 players in split screen and 1 otherwise. `[CODE]`
-- The saved default is **hands (two-hand wheel) for player 1 and keyboard for player 2** ([storage.js:11](../../src/game/storage.js#L11)), as P-017 in [../decisions.md](../decisions.md) describes. `[CODE]`
-- **Split screen with two camera players:** if both players pick any hand option, they become `hand-left` (player 1) and `hand-right` (player 2) ([app.js:281-282](../../src/game/app.js#L281-L282)). See [section 6.10](#610-two-players-on-one-camera). `[CODE]`
-- `makeInputs()` builds the objects ([app.js:308-333](../../src/game/app.js#L308-L333)) `[CODE]`:
+- The saved default is **hands (two-hand wheel) for player 1 and keyboard for player 2** ([storage.js:14](../../src/game/storage.js#L14)), as P-017 in [../decisions.md](../decisions.md) describes. `[CODE]`
+- **Split screen with two camera players:** if both players pick any hand option, they become `hand-left` (player 1) and `hand-right` (player 2) ([app.js:323-324](../../src/game/app.js#L323-L324)). See [section 6.10](#610-two-players-on-one-camera). `[CODE]`
+- `makeInputs()` builds the objects ([app.js:350-375](../../src/game/app.js#L350-L375)) `[CODE]`:
   - **Keyboard** gets the `any` layout with one player and `wasd` / `arrows` with two (whatever the other player uses).
   - **Hands** share one tracker. It is asked for `max(2, hands needed)` hands: a two-hand wheel needs 2, a one-hand player 1.
   - **Tilt** asks for motion permission first and falls back to touch buttons when it isn't granted.
-- `prepareInputs()` ([app.js:341-422](../../src/game/app.js#L341-L422)) opens the camera when any hand input exists. `[CODE]`
+- `prepareInputs()` ([app.js:383-480](../../src/game/app.js#L383-L480)) opens the camera when any hand input exists. `[CODE]`
   - Local races show the **hand steering check** screen first ([section 6.8](#68-calibration-and-the-hand-steering-check-screen)).
-  - Online races skip it and calibrate during the countdown, with an on-screen notice ([app.js:489-495](../../src/game/app.js#L489-L495)).
-- Esc or P opens the pause menu ([app.js:578-606](../../src/game/app.js#L578-L606)). It pauses a local race. In an online race it opens a menu for leaving and the race goes on. This isn't part of the input object. `[CODE]`
+  - Online races skip it and calibrate during the countdown, with an on-screen notice ([app.js:548-554](../../src/game/app.js#L548-L554)).
+- Esc or P opens the pause menu ([app.js:671-699](../../src/game/app.js#L671-L699)). It pauses a local race. In an online race it opens a menu for leaving and the race goes on. This isn't part of the input object. `[CODE]`
 
 ## 3. Keyboard ([keyboard.js](../../src/input/keyboard.js))
 
@@ -69,7 +69,7 @@ Source: [keyboard.js:5-33](../../src/input/keyboard.js#L5-L33). `[CODE]`
 - **One shared key state** for all keyboard players ([keyboard.js:37-58](../../src/input/keyboard.js#L37-L58)). Two keyboard players no longer replace each other's listeners, as they did in the classic app (classic KI-04). `[CODE]`
   - Keys pressed while typing in an input, textarea, select or editable element are ignored.
   - All keys count as released when the window loses focus or the tab is hidden.
-  - On the game screen, arrows, Space and Backspace don't scroll the page (`keyState.capture`, [app.js:62](../../src/game/app.js#L62)).
+  - On the game screen, arrows, Space and Backspace don't scroll the page (`keyState.capture`, [app.js:65](../../src/game/app.js#L65)).
 - **Ramped steering** ([keyboard.js:76-92](../../src/input/keyboard.js#L76-L92)): `steer` moves towards −1, 0 or +1 at a limited rate, so a short tap gives a small correction. `[CODE]`
   - 4.5 per second while turning further the same way (about 0.22 s from centre to full lock).
   - 9 per second when switching direction, and 8 per second back to centre on release.
@@ -95,7 +95,7 @@ Uses the browser's standard gamepad mapping ([gamepad.js:17-35](../../src/input/
 ## 5. Phone tilt and touch buttons ([touch.js](../../src/input/touch.js))
 - **Permission** ([touch.js:9-20](../../src/input/touch.js#L9-L20)): when `DeviceOrientationEvent.requestPermission` exists (iOS Safari), it is called. The call happens from the Start button's click handler, before anything else is awaited, so it runs inside the user's tap. `[CODE]` + `[INFERRED]`. That fixes the classic app's missing iOS permission request (classic KI-05). Not tested on a device.
   - Answers: `'granted'` or `'denied'`. If `DeviceOrientationEvent` doesn't exist, the answer is `'unsupported'`.
-  - Anything other than `'granted'` makes it a touch-buttons input ([app.js:326-330](../../src/game/app.js#L326-L330)).
+  - Anything other than `'granted'` makes it a touch-buttons input ([app.js:368-372](../../src/game/app.js#L368-L372)).
 - **Buttons** ([touch.js:35-62](../../src/input/touch.js#L35-L62)) `[CODE]`:
   - ◀, ▶, BRAKE, ITEM and GAS are always created. They react to pointer down, up, cancel and leave.
   - The ◀ / ▶ buttons are hidden once the first tilt reading arrives: the pad gets the `has-tilt` class ([touch.js:72](../../src/input/touch.js#L72), [app.css:101](../../styles/app.css#L101)).
@@ -137,12 +137,12 @@ Files:
 | Item | Value | Source |
 |---|---|---|
 | Library | `@mediapipe/tasks-vision` **1.5.0**, copied to `vendor/mediapipe/` by `npm run vendor` and loaded from this server | [handTracker.js:5](../../src/input/hands/handTracker.js#L5), [handTracker.js:29-35](../../src/input/hands/handTracker.js#L29-L35) |
-| Model | Hand Landmarker (full), float16, version 1, pinned by SHA-256 and served locally as `hand_landmarker.task` | [vendor.mjs:17-19](../../scripts/vendor.mjs#L17-L19) |
+| Model | Hand Landmarker (full), float16, version 1, pinned by SHA-256 and served locally as `hand_landmarker.task` | [vendor.mjs:23-25](../../scripts/vendor.mjs#L23-L25) |
 | Running mode | `VIDEO` (`detectForVideo(video, timestamp)`) | [handTracker.js:38](../../src/input/hands/handTracker.js#L38), [handTracker.js:111](../../src/input/hands/handTracker.js#L111) |
-| `numHands` | `max(2, hands needed)`; 2 in every current setup | [app.js:309-312](../../src/game/app.js#L309-L312) |
+| `numHands` | `max(2, hands needed)`; 2 in every current setup | [app.js:351-354](../../src/game/app.js#L351-L354) |
 | Confidence thresholds | detection 0.5, presence 0.5, tracking 0.5 | [handTracker.js:40-42](../../src/input/hands/handTracker.js#L40-L42) |
 | Delegate | tries **GPU** first, then **CPU** if GPU creation throws | [handTracker.js:46-55](../../src/input/hands/handTracker.js#L46-L55) |
-| GPU → CPU switch | Once only, at the 20th detected frame: if the **mean detection time of frames 6–20** is over **120 ms**, a CPU landmarker is created and replaces the GPU one. Frames 1–5 are left out as warm-up. If creating the CPU landmarker fails, GPU stays. | [handTracker.js:125-131](../../src/input/hands/handTracker.js#L125-L131), [handTracker.js:146-158](../../src/input/hands/handTracker.js#L146-L158) |
+| GPU → CPU switch | Once only, at the 20th detected frame: if the **mean detection time of frames 6–20** is over **120 ms**, a CPU landmarker is created and replaces the GPU one. Frames 1–5 are left out as warm-up. If creating the CPU landmarker fails, GPU stays. | [handTracker.js:125-131](../../src/input/hands/handTracker.js#L125-L131), [handTracker.js:149-161](../../src/input/hands/handTracker.js#L149-L161) |
 | Camera | `facingMode: 'user'`, ideal 640×360, no audio; waits up to 4 s for the first frame | [handTracker.js:60-88](../../src/input/hands/handTracker.js#L60-L88) |
 | Frame loop | `requestAnimationFrame` (since 2026-12-27; before, `requestVideoFrameCallback`, which stalled on the GPU path, KI-51); detects only when the video time has changed | [handTracker.js:99-147](../../src/input/hands/handTracker.js#L99-L147) |
 
@@ -151,7 +151,7 @@ Notes:
 - The displayed detection time (`stats.detectMs`) starts at the first frame's time, then gives each new frame a weight of 0.1 ([handTracker.js:126](../../src/input/hands/handTracker.js#L126)). `[CODE]`
 - Detection runs **on the main thread**, synchronously, inside the frame callback. A slow detection delays drawing and the simulation too. There is no Web Worker. `[CODE]` On the owner's PC (Intel GPU, headless Chrome) a GPU detection takes about 30 ms, the first one 9–15 s, and with tracking on the page runs at about 30 fps instead of 60 (KI-52, KI-53, [running-and-testing.md §4d](../running-and-testing.md#4d-performance-on-this-pc-2026-12-27-plan-task-8)). `[RUNTIME]`
 - Camera errors become readable messages: permission denied, no camera found, camera in use, and no `getUserMedia` (not https or localhost) ([handTracker.js:61-74](../../src/input/hands/handTracker.js#L61-L74)). There's no `alert()` (classic KI-25). `[CODE]`
-- `close()` stops the camera tracks, so the browser's camera light goes off ([handTracker.js:168-174](../../src/input/hands/handTracker.js#L168-L174)). `[CODE]` The app calls it ([app.js:571-575](../../src/game/app.js#L571-L575)) on:
+- `close()` stops the camera tracks, so the browser's camera light goes off ([handTracker.js:168-174](../../src/input/hands/handTracker.js#L168-L174)). `[CODE]` The app calls it ([app.js:664-668](../../src/game/app.js#L664-L668)) on:
   - "Back" or "Use keyboard instead" on the check screen;
   - Quit;
   - returning to the menu.
@@ -215,7 +215,7 @@ Source: [handSteering.js:46-47](../../src/input/hands/handSteering.js#L46-L47). 
   - `hand-left`: palm x < half the width. `hand-right`: palm x ≥ half. `hand-one`: either half.
 - **Raw angle:** the knuckle-line angle (index to little finger).
 - **Neutral:** the calibrated angle. Before calibration, 0 or ±180°, whichever is nearer, so either hand works.
-- **Full lock** = `round(setting × 35 / 45)`: **35°** at the default 45° setting, 16° at 20°, 54° at 70° ([app.js:322-324](../../src/game/app.js#L322-L324)). Turning one hand is less comfortable than turning a wheel. Without a value, `HandSteering` itself uses 35° ([handSteering.js:45](../../src/input/hands/handSteering.js#L45)).
+- **Full lock** = `round(setting × 35 / 45)`: **35°** at the default 45° setting, 16° at 20°, 54° at 70° ([app.js:364-366](../../src/game/app.js#L364-L366)). Turning one hand is less comfortable than turning a wheel. Without a value, `HandSteering` itself uses 35° ([handSteering.js:45](../../src/input/hands/handSteering.js#L45)).
 - Dead zone, invert, the 1.2 curve, the gestures and the throttle modes work as for the wheel, except that `pinch` throttle isn't offered (section 6.7).
 
 ### 6.6 Gestures
@@ -232,7 +232,7 @@ Source: [handSteering.js:180-213](../../src/input/hands/handSteering.js#L180-L21
 | Open hand(s) | Throttle by mode (section 6.7) |
 
 - **"Held = reverse"** comes from the car physics: brake on a stopped car reverses unless `allowReverse` is `false` ([car.js:94-100](../../src/sim/car.js#L94-L100)). With hands, `allowReverse` is `true` only while braking, from fists or from the push mode ([handSteering.js:201-213](../../src/input/hands/handSteering.js#L201-L213)).
-- **Pickup message:** after a pickup, the HUD shows the input's `itemHint`: "Pinch to use", or "used automatically" in `pinch` mode ([handSteering.js:78-86](../../src/input/hands/handSteering.js#L78-L86), [handInput.js:18-20](../../src/input/hands/handInput.js#L18-L20)). Other controls show "Press item to use" ([session.js:265](../../src/game/session.js#L265)). `[CODE]`
+- **Pickup message:** after a pickup, the HUD shows the input's `itemHint`: "Pinch to use", or "used automatically" in `pinch` mode ([handSteering.js:78-86](../../src/input/hands/handSteering.js#L78-L86), [handInput.js:18-20](../../src/input/hands/handInput.js#L18-L20)). Other controls show "Press item to use" ([session.js:266](../../src/game/session.js#L266)). `[CODE]`
 
 ### 6.7 Throttle modes
 Set with Settings → "Throttle" (`auto`, `push`, `pinch`; default `auto`). Source: [handSteering.js:198-226](../../src/input/hands/handSteering.js#L198-L226). `[CODE]` All three are provisional (P-017 in [../decisions.md](../decisions.md)).
@@ -243,7 +243,7 @@ Set with Settings → "Throttle" (`auto`, `push`, `pinch`; default `auto`). Sour
 | `push` (blueprint option B) | Compares the filtered hand size with a reference size (ratio *r*). *r* > 1.05: throttle `min(1, (r − 1.05) / 0.12)`, full at 1.17. *r* < 0.93: brake `min(1, (0.93 − r) / 0.12)`, full at 0.81, reverse allowed. In between: coast. | Pinch |
 | `pinch` (blueprint option C), **two-hand wheel only** | Throttle = `clamp((0.6 − pinch ratio) / 0.35, 0, 1)`: none at 0.6, full at 0.25 | **Automatic**: `autoItem` makes the race use an item as soon as the car gets one ([race.js:116-117](../../src/sim/race.js#L116-L117)) |
 
-- The app turns `pinch` into `auto` for one-hand inputs ([app.js:324](../../src/game/app.js#L324)). `[CODE]`
+- The app turns `pinch` into `auto` for one-hand inputs ([app.js:366](../../src/game/app.js#L366)). `[CODE]`
 - **Push reference size:** the calibrated median. Before any calibration, it is the first hand size seen ([handSteering.js:167-168](../../src/input/hands/handSteering.js#L167-L168)), so push mode works without calibrating (unit test). `[CODE]`
 - **Push-mode reverse needs brake above 0.25.** Reverse acceleration is 160 × brake against 40 drag, so a hand-size ratio below about 0.9 is needed. `[INFERRED]`
 
@@ -260,25 +260,25 @@ Set with Settings → "Throttle" (`auto`, `push`, `pinch`; default `auto`). Sour
 | 3000 ms with **no** samples | Calibration is **cancelled**; the previous neutral stays (none = the default) |
 
   - The check also runs from `output()` ([handSteering.js:230](../../src/input/hands/handSteering.js#L230)), so calibration ends on time even when no hands are visible. A calibration can't stay open and finish mid-race. `[CODE]`
-- **Check screen, local races** ([app.js:375-472](../../src/game/app.js#L375-L472), [index.html:88-117](../../index.html#L88-L117)) `[CODE]`:
+- **Check screen, local races** ([app.js:394-479](../../src/game/app.js#L394-L479), [index.html:88-117](../../index.html#L88-L117)) `[CODE]`:
   - It loads the tracker ("Loading hand tracking…", then "Hand tracking ready (GPU)" or "(CPU)"), opens the camera and starts tracking.
   - Each frame it draws the mirrored camera picture, the hand skeletons and the virtual wheel, and moves a steering bar.
   - Since 2026-12-27 (D-009, closes KI-50) the screen says: "Hold both hands up, open, as if resting them on a steering wheel. Turn them together to steer. Make two fists only when you want to brake." With one hand: "Hold one hand up, open, with your palm or the back of your hand to the camera. Tilt it to steer. Make a fist only when you want to brake."
-  - A checklist ticks itself each frame ([checklist.js](../../src/input/hands/checklist.js), [app.js:461-462](../../src/game/app.js#L461-L462)):
+  - A checklist ticks itself each frame ([checklist.js](../../src/input/hands/checklist.js), [app.js:462-463](../../src/game/app.js#L462-L463)):
     | Item | Ticked when |
     |---|---|
     | "Both hands seen" ("Your hand seen" with one hand) | every hand player is `tracked` |
     | "Hands level" ("Hand level") | seen, and every hand player's steering is under 0.3 either way |
     | "Hold still… calibrated" | the calibration has ended, just before the race starts |
   - **"Calibrate and race"** is enabled only while both of the first two items are ticked (before 2026-12-27: only while tracked). Clicking it starts calibration for every hand player and shows "Hold still… calibrating".
-  - The race starts once no hand player is still calibrating: checked first after 1 s, then every 50 ms, giving up after 3.5 s ([app.js:418-436](../../src/game/app.js#L418-L436)). It then ticks the last item and starts the race 0.35 s later. Because of the 3 s rule above, that is normally 1–3 s. `[INFERRED]`
-  - **"Use keyboard instead"** closes the camera and replaces every hand control with the keyboard ([app.js:411-417](../../src/game/app.js#L411-L417)). This is the blueprint's keyboard fallback.
-  - **"Back"** releases the camera and returns to setup ([app.js:406-410](../../src/game/app.js#L406-L410)).
+  - The race starts once no hand player is still calibrating: checked first after 1 s, then every 50 ms, giving up after 3.5 s ([app.js:426-444](../../src/game/app.js#L426-L444)). It then ticks the last item and starts the race 0.35 s later. Because of the 3 s rule above, that is normally 1–3 s. `[INFERRED]`
+  - **"Use keyboard instead"** closes the camera and replaces every hand control with the keyboard ([app.js:419-425](../../src/game/app.js#L419-L425)). This is the blueprint's keyboard fallback.
+  - **"Back"** releases the camera and returns to setup ([app.js:414-418](../../src/game/app.js#L414-L418)).
   - If loading or the camera fails, the error message appears in the status line and the race doesn't start.
-- **Online races** have no check screen. `calibrateDuringCountdown()` starts calibration as the race view opens and shows "Hold your hands up, open and level: calibrating during the countdown." ([app.js:541-546](../../src/game/app.js#L541-L546), called at [app.js:760](../../src/game/app.js#L760) and [app.js:805](../../src/game/app.js#L805)). The 3 s countdown covers the 1–3 s a calibration takes. `[INFERRED]` If the hands aren't seen in that time, the calibration is cancelled and the default neutral is used. `[CODE]`
+- **Online races** have no check screen. `calibrateDuringCountdown()` starts calibration as the race view opens and shows "Hold your hands up, open and level: calibrating during the countdown." ([app.js:548-554](../../src/game/app.js#L548-L554), called at [app.js:803](../../src/game/app.js#L803) and [app.js:848](../../src/game/app.js#L848)). The 3 s countdown covers the 1–3 s a calibration takes. `[INFERRED]` If the hands aren't seen in that time, the calibration is cancelled and the default neutral is used. `[CODE]`
 - "Race again" and "Restart" reuse the inputs and the earlier calibration. `[CODE]`
 - `[RUNTIME]` 2026-12-23: the check screen rendered over the fake camera ([screenshot](../screenshots/2026-12-23_calibration-fake-camera.png)).
-- The fake camera shows no hands, so the smoke test enables "Calibrate and race" through a test hook ([smoke.mjs:345-346](../../scripts/smoke.mjs#L345-L346)). `[CODE]`
+- The fake camera shows no hands, so the smoke test enables "Calibrate and race" through a test hook ([smoke.mjs:542-543](../../scripts/smoke.mjs#L542-L543)). `[CODE]`
 
 ### 6.9 When hands are lost
 `HandSteering.output(now)` ([handSteering.js:229-240](../../src/input/hands/handSteering.js#L229-L240)) applies these rules, timed from the last frame that had **all** the hands the scheme needs. In two-hand mode, one hand alone counts as lost (unit test). `[CODE]`
@@ -291,7 +291,7 @@ Set with Settings → "Throttle" (`auto`, `push`, `pinch`; default `auto`). Sour
 | Never seen | As "> 2 s" | false | as above |
 
 - **Solo-race pause** ([session.js:142-154](../../src/game/session.js#L142-L154)) `[CODE]`:
-  - In a local race with **one** player, while racing, and with "Pause a solo race when hands are lost" on (the default), `lostLong` pauses the simulation and shows "Hands lost / Show your hands to the camera to continue" ([app.js:536-541](../../src/game/app.js#L536-L541)).
+  - In a local race with **one** player, while racing, and with "Pause a solo race when hands are lost" on (the default), `lostLong` pauses the simulation and shows "Hands lost / Show your hands to the camera to continue" ([app.js:537-541](../../src/game/app.js#L537-L541)).
   - The race resumes **by itself** on the first poll where the hands are `tracked` again.
   - Time trials pause the same way (one local player).
   - Split-screen and online races, and races with the setting off, don't pause. There the 2 s brake works as the blueprint's "auto-brake".
@@ -302,7 +302,7 @@ Set with Settings → "Throttle" (`auto`, `push`, `pinch`; default `auto`). Sour
 - `[RUNTIME]` 2026-12-23, smoke test: with no hands found (fake camera), the fail-safe **paused the solo race** and showed **"Hands lost"** ([screenshot](../screenshots/2026-12-23_mirror-ar-hands-lost.png)).
 
 ### 6.10 Two players on one camera
-- In split screen, if both players choose a hand control, player 1 becomes `hand-left` and player 2 `hand-right` ([app.js:281-282](../../src/game/app.js#L281-L282)). `[CODE]`
+- In split screen, if both players choose a hand control, player 1 becomes `hand-left` and player 2 `hand-right` ([app.js:323-324](../../src/game/app.js#L323-L324)). `[CODE]`
   - "Left" is the left half of the mirrored picture: the side a player stands on, as the players see themselves on screen. `[INFERRED]` from the mirroring.
 - Both use **one tracker** with `numHands: 2`, and each takes the largest hand on its half of the picture. `[CODE]` Consequences `[INFERRED]`:
   - If a player raises a second hand, MediaPipe may return that hand instead of the other player's, because only 2 hands are detected in total.
@@ -316,10 +316,10 @@ Set with Settings → "Throttle" (`auto`, `push`, `pinch`; default `auto`). Sour
 - **`drawHandPreview()`** ([handInput.js:35-91](../../src/input/hands/handInput.js#L35-L91)) is used by the check screen, the in-race preview ("Show the camera preview while racing", on by default) and the mirror-AR overlay. `[CODE]` It draws:
   - the mirrored camera picture and the hand skeletons;
   - for two-hand players, a wheel: a circle through both palms plus the line between them, **red while braking with fists**.
-- **HUD badge** per hand player ([hud.js:125-130](../../src/ui/hud.js#L125-L130)): the text and a CSS class per quality level. `[CODE]`
+- **HUD badge** per hand player ([hud.js:142-147](../../src/ui/hud.js#L142-L147)): the text and a CSS class per quality level. `[CODE]`
 - Mirror AR (the camera picture behind the 3D view) is offered only for one hand player in the 3D view. See [rendering-and-audio.md](rendering-and-audio.md). `[CODE]`
 
-### 6.12 Hand settings ([index.html:135-142](../../index.html#L135-L142), [storage.js:20](../../src/game/storage.js#L20))
+### 6.12 Hand settings ([index.html:135-142](../../index.html#L135-L142), [storage.js:23](../../src/game/storage.js#L23))
 
 | Setting | Range | Default | Applies to |
 |---|---|---|---|
@@ -333,7 +333,7 @@ Set with Settings → "Throttle" (`auto`, `push`, `pinch`; default `auto`). Sour
 The scheme isn't a setting: it comes from the control each player picks. `[CODE]`
 
 ### 6.13 Recording hand data for debugging
-Debug only, added 2026-12-26: [handLog.js](../../src/input/hands/handLog.js), started from [app.js:399-400](../../src/game/app.js#L399-L400). `[CODE]`
+Debug only, added 2026-12-26: [handLog.js](../../src/input/hands/handLog.js), started from [app.js:455-456](../../src/game/app.js#L455-L456). `[CODE]`
 - Open the game as `http://localhost:8080/?handlog` and start a race with hands.
 - On the hand check screen, a yellow banner gives prompts for 27 s: get ready, level, left, right, left-right-left-right, two fists. Don't press "Calibrate and race" before it says Done.
 - The browser then downloads `hgrc-handlog-<date>-<time>.json` (UTC time in the name). For every tracker frame it holds the time, the prompt, each hand's 21 landmarks (x, y, z) and score, and the steering's view of that frame: steer, brake, wheel angle, hands used, fist, pinch, quality, neutral.
@@ -420,7 +420,7 @@ Sources: [items.js](../../src/sim/items.js), [race.js](../../src/sim/race.js). P
 | Flash | Every unfinished, non-ghost car up to 1500 units of progress **ahead** of you | 2.0 s | That car's `steer` × 0.65 and `throttle` capped at 0.75 |
 
 Sources: [items.js:3-10](../../src/sim/items.js#L3-L10), [items.js:42-53](../../src/sim/items.js#L42-L53), [race.js:122-145](../../src/sim/race.js#L122-L145).
-- A flashed player's view also gets a white overlay that fades ([hud.js:87](../../src/ui/hud.js#L87)). `[CODE]`
+- A flashed player's view also gets a white overlay that fades ([hud.js:103](../../src/ui/hud.js#L103)). `[CODE]`
 - Flashed AI drivers get extra steering wobble; see [ai.md](ai.md). `[CODE]`
 
 How each control uses an item:

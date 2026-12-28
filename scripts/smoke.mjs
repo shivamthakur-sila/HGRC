@@ -197,8 +197,10 @@ async function main() {
       const b = await page.eval('window.__hgrcAttract.frames');
       expect(a === b && !(await page.eval('window.__hgrcAttract.running')), 'scene kept drawing after leaving the menu', { a, b });
       await page.click('[data-go=menu]');
-      await page.waitFor('window.__hgrcAttract.running && window.__hgrcAttract.frames > ' + b, 10000, 'scene restarts');
-      return { a, b };
+      // the same allowance as the first start: under SwiftShader on a busy PC a restart took over 10 s
+      const t0 = Date.now();
+      await page.waitFor('window.__hgrcAttract.running && window.__hgrcAttract.frames > ' + b, 30000, 'scene restarts');
+      return { a, b, restartMs: Date.now() - t0 };
     });
 
     await test('menu: 20 round trips to set-up leak no WebGL contexts', async () => {
@@ -300,6 +302,8 @@ async function main() {
       await startRace(page, { renderer: '3d', ai: '5', map: 'city-circuit', quality: 'medium' });
       await racing();
     };
+    // where the sun light comes from, in degrees: azimuth as in three.js's sky photos (x = cos, z = sin) and elevation
+    const sunAngles = () => page.eval(`(() => { const s = window.__hgrc.session.view.sun; const d = s.position.clone().sub(s.target.position).normalize(); return { az: +(Math.atan2(d.z, d.x) * 180 / Math.PI).toFixed(1), el: +(Math.asin(d.y) * 180 / Math.PI).toFixed(1) }; })()`);
     const viewState = () => page.eval(`({ art: window.__hgrc.session.view.artLoaded, env: !!window.__hgrc.session.view.scene.environment, kind: window.__hgrc.session.view.kind })`);
 
     await test('3D: Medium race loads the art from this server only and uses it', async () => {
@@ -310,6 +314,7 @@ async function main() {
       const e0 = page.exceptions.length;
       await medium3d();
       const r = await viewState();
+      const sun = await sunAngles(); // the day photo's sun, measured: azimuth 34.3, 47.9 up
       const reqs = page.requests.slice(r0);
       const art = reqs.filter((u) => u.includes('/vendor/assets/'));
       const foreign = reqs.filter((u) => !(u.startsWith(BASE) || u.startsWith('data:') || u.startsWith('blob:')));
@@ -320,7 +325,8 @@ async function main() {
       await quit();
       const ex = page.exceptions.slice(e0);
       expect(r.art === true && r.env && art.length >= 14 && !foreign.length && !ex.length, 'art', { r, art: art.length, foreign, ex });
-      return { ...r, artRequests: art.length };
+      expect(Math.abs(sun.az - 34.3) < 1 && Math.abs(sun.el - 47.9) < 1, 'day sun', sun);
+      return { ...r, artRequests: art.length, sun };
     });
 
     await test('3D: with every art file blocked the race uses the code-made look, no errors', async () => {
@@ -372,6 +378,131 @@ async function main() {
       return r;
     });
 
+    // plan Task 15: the effects (bloom, speed effect, anti-aliasing); Review Focus #1 (resizing)
+    const view3d = () => page.waitFor(`window.__hgrc.session && window.__hgrc.session.view && window.__hgrc.session.view.kind === '3d' && window.__hgrc.session.frame > 1`, 90000, '3D view drawing');
+    const passes = () => page.eval(`window.__hgrc.session.view.effects ? window.__hgrc.session.view.effects.passes : null`);
+    await test('3D effects: Medium has bloom, speed and FXAA; split screen and AR have no speed effect', async () => {
+      await freshMenu();
+      await startRace(page, { renderer: '3d', ai: '1', map: 'oval-raceway', quality: 'medium' });
+      await view3d();
+      const single = await passes();
+      const fx = await page.eval('window.__hgrc.session.view.fx === null');
+      expect(fx, 'Medium has no High extras', { fx });
+      expect(single && ['bloom', 'speed', 'fxaa'].every((n) => single.includes(n)), 'Medium passes', single);
+      await freshMenu();
+      await page.click('[data-mode=split]');
+      await page.waitFor(`document.querySelector('#screen-setup.active') && document.querySelectorAll('.map-item').length`, 10000, 'setup');
+      await page.click('.map-item[data-id="oval-raceway"]');
+      await page.set('#opt-renderer', '3d');
+      await page.set('#opt-quality', 'medium');
+      await page.set('#ctl-0', 'keyboard');
+      await page.set('#ctl-1', 'keyboard');
+      await page.click('#btn-start');
+      await view3d();
+      const split = await passes();
+      expect(split && split.includes('bloom') && !split.includes('speed'), 'split-screen passes', split);
+      await freshMenu();
+      return { single, split }; // mirror AR (no effects at all) is checked in the AR case
+    });
+
+    await test('3D effects: resizing mid-race keeps the effects the size of the canvas', async () => {
+      const before = page.exceptions.length;
+      await startRace(page, { renderer: '3d', ai: '1', map: 'oval-raceway', quality: 'medium' });
+      await view3d();
+      const out = [];
+      try {
+        for (const [w, h, dpr] of [[1000, 700, 1], [1280, 720, 1.5], [800, 600, 1]]) {
+          await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: dpr, mobile: false });
+          // wait for a frame drawn at the new size (SwiftShader draws a Medium frame in 1-3 s)
+          const r = await page.waitFor(`(() => { const v = window.__hgrc.session.view; const c = v.renderer.domElement; const s = v.effects.size(); return c.clientWidth === ${w} && c.width === Math.floor(${w} * v.renderer.getPixelRatio()) && { s, cw: c.width, ch: c.height, ratio: v.renderer.getPixelRatio() }; })()`, 30000, 'canvas resized');
+          await page.waitFor(`window.__hgrc.session.frame > ${await page.eval('window.__hgrc.session.frame')}`, 30000, 'a frame at the new size');
+          const s = await page.eval(`(() => { const v = window.__hgrc.session.view; const c = v.renderer.domElement; return { s: v.effects.size(), cw: c.width, ch: c.height }; })()`);
+          out.push({ w, h, dpr, ...s, ratio: r.ratio });
+          expect(s.s.w === s.cw && s.s.h === s.ch, 'effects size', s);
+        }
+      } finally {
+        await page.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+        await sleep(200);
+      }
+      const errors = page.exceptions.slice(before).map((e) => String(e).split('\n')[0]);
+      expect(!errors.length, 'exceptions while resizing', errors);
+      return out;
+    });
+
+    // plan Task 16: the sunset sky (Oval Raceway has buildings too and is lighter than City Circuit here)
+    await test('menu: the 3D scene keeps the day sky when the setting is sunset', async () => {
+      await freshMenu();
+      const q0 = await page.eval('window.__hgrc.settings.quality');
+      const setSky = (sky, quality) => page.eval(`(() => { const s = JSON.parse(localStorage.getItem('hgrc.settings.v1') || '{}'); s.sky = '${sky}'; s.quality = '${quality}'; localStorage.setItem('hgrc.settings.v1', JSON.stringify(s)); return true; })()`);
+      try {
+        await setSky('sunset', 'medium'); // Medium so the menu loads the photo art
+        const r0 = page.requests.length;
+        await freshMenu();
+        await page.waitFor('window.__hgrcAttract && window.__hgrcAttract.frames > 0', 60000, 'menu scene frames');
+        const skies = page.requests.slice(r0).filter((u) => u.includes('/sky-'));
+        expect(skies.some((u) => u.includes('sky-day')) && !skies.some((u) => u.includes('sky-sunset')), 'menu sky', { skies });
+        return { skies };
+      } finally {
+        await setSky('day', q0);
+      }
+    });
+
+    await test('3D: sunset loads the sunset sky and lights the windows', async () => {
+      await freshMenu();
+      const r0 = page.requests.length;
+      try {
+        await page.click('[data-mode=ai]');
+        await page.waitFor(`document.querySelector('#screen-setup.active') && document.querySelectorAll('.map-item').length`, 10000, 'setup');
+        await page.click('.map-item[data-id="oval-raceway"]');
+        await page.set('#opt-renderer', '3d');
+        await page.set('#opt-ai', '1');
+        await page.set('#ctl-0', 'keyboard');
+        await page.set('#opt-quality', 'medium');
+        await page.set('#opt-sky', 'sunset');
+        await page.click('#btn-start');
+        await view3d();
+        const r = await page.eval(`(() => { const v = window.__hgrc.session.view; return { sky: v.sky, lit: !!(v.scenery.litWindows && v.scenery.litWindows.visible), art: v.artLoaded, exposure: v.renderer.toneMappingExposure, head: [...v.carMeshes.values()].map((m) => m.userData.head && m.userData.head.material.emissiveIntensity) }; })()`);
+        const sunsetFile = page.requests.slice(r0).some((u) => u.includes('sky-sunset'));
+        r.sun = await sunAngles(); // the sunset photo's sun is at azimuth 36.8; the light is raised to 12 deg
+        expect(r.sky === 'sunset' && r.lit && r.art && sunsetFile && r.exposure === 0.9 && r.head.length && r.head.every((h) => h === 3) && Math.abs(r.sun.az - 36.8) < 1 && Math.abs(r.sun.el - 12) < 1, 'sunset', { ...r, sunsetFile });
+        return { ...r, sunsetFile };
+      } finally {
+        // back to the default sky for the cases after this one
+        await page.eval(`(() => { const s = JSON.parse(localStorage.getItem('hgrc.settings.v1')); s.sky = 'day'; localStorage.setItem('hgrc.settings.v1', JSON.stringify(s)); window.__hgrc.settings.sky = 'day'; return true; })()`);
+      }
+    });
+
+    await test('3D extras: High lays skid marks and throws sparks from wall hits', async () => {
+      await freshMenu();
+      const e0 = page.exceptions.length;
+      await startRace(page, { renderer: '3d', ai: '1', map: 'oval-raceway', quality: 'high' });
+      await view3d();
+      // the view: one frame with the car sliding lays marks, a hit throws sparks (the race is paused
+      // and the car's state put back; a small viewport keeps the extra frame cheap)
+      const r = await page.eval(`(() => {
+        const s = window.__hgrc.session, v = s.view, id = s.players[0].carId, c = s.race.byId.get(id);
+        if (!v.fx) return { fx: v.fx };
+        s.pause(true);
+        const keep = { steer: c.steer, speed: c.speed };
+        c.steer = 1; c.speed = 300;
+        v.render(s.race, s.players.map((p) => ({ carId: p.carId, rect: { x: 0, y: 0, w: 128, h: 72 } })), 1, 1 / 60);
+        c.steer = keep.steer; c.speed = keep.speed;
+        const skids = v.fx.skidCount();
+        v.onRaceEvent({ type: 'hit', id, strength: 1 });
+        const sparks = v.fx.sparksActive();
+        s.pause(false);
+        return { fx: true, skids, sparks };
+      })()`);
+      expect(r.fx === true && r.skids > 0 && r.sparks > 0, 'view extras', r);
+      // the session hands the race's hit events to the view
+      await page.eval(`(() => { const s = window.__hgrc.session, v = s.view; window.__fxHits = 0; const on = v.onRaceEvent.bind(v); v.onRaceEvent = (e) => { if (e.type === 'hit') window.__fxHits++; on(e); }; s.race.events.push({ type: 'hit', id: s.players[0].carId, strength: 1 }); return true; })()`);
+      await page.waitFor('window.__fxHits > 0', 20000, 'hit handed to the view');
+      await quit();
+      const ex = page.exceptions.slice(e0);
+      expect(!ex.length, 'exceptions', ex);
+      return r;
+    });
+
     await test('3D: rendering does not change the race state', async () => {
       await freshMenu();
       await medium3d(); // left running: the next case quits it
@@ -412,11 +543,12 @@ async function main() {
       await page.eval(`(() => { const b = document.getElementById('calib-go'); b.disabled = false; b.click(); return true; })()`);
       await page.waitFor(`window.__hgrc.session && window.__hgrc.session.race.phase === 'racing'`, 20000, 'GO');
       await page.waitFor(`!document.getElementById('pause').hidden`, 8000, 'hands-lost pause');
-      const st = await page.eval(`({ title: document.getElementById('pause-title').textContent, paused: window.__hgrc.session.paused, ar: !document.getElementById('ar-layer').hidden, video: !!document.querySelector('#ar-layer video'), transparent: window.__hgrc.session.view.ar === true, speed: Math.round(window.__hgrc.session.race.byId.get('P1').speed) })`);
+      const st = await page.eval(`({ title: document.getElementById('pause-title').textContent, paused: window.__hgrc.session.paused, ar: !document.getElementById('ar-layer').hidden, video: !!document.querySelector('#ar-layer video'), transparent: window.__hgrc.session.view.ar === true, effects: window.__hgrc.session.view.effects ?? null, speed: Math.round(window.__hgrc.session.race.byId.get('P1').speed) })`);
       shots.push(await page.shot('mirror-ar-hands-lost.png'));
       await page.click('#btn-quit');
       await page.eval(`(() => { const s = JSON.parse(localStorage.getItem('hgrc.settings.v1')); s.ar = false; s.controls[0] = 'keyboard'; localStorage.setItem('hgrc.settings.v1', JSON.stringify(s)); window.__hgrc.settings.ar = false; window.__hgrc.settings.controls[0] = 'keyboard'; return true; })()`);
       if (!st.paused || !st.ar || !st.video) throw new Error(JSON.stringify(st));
+      expect(st.effects === null, 'mirror AR draws without effects (transparent background)', st); // plan Task 15
       return st;
     });
 

@@ -56,9 +56,9 @@ What was checked:
 | Command | What it does | Time |
 |---|---|---|
 | `npm test` | Unit tests with `node:test`: geometry and graphs, map format and tracks, car physics and races, AI, hand steering with synthetic hand landmarks, the server and the online input encoding. No browser. | about 2–3 s |
-| `npm run smoke` | Starts the server on 127.0.0.1:8765 and a headless Chrome (fake camera, port 9455), then plays through the app (list in section 4). Results and screenshots go to `.smoke/` (git-ignored). Needs Chrome; set `CHROME=/path/to/chrome` if it isn't found. `ONLY=editor npm run smoke` runs matching tests only; tests that use the main page also need the menu test, for example `ONLY=menu,controls`. | about 11–12 min |
-| `npm run smoke -- --evidence` | The same, and also copies the report to `docs/evidence/<date>-smoke.json` and the screenshots to `docs/screenshots/<date>_*.png` (local date) | about 11–12 min |
-| `npm run perf -- --levels low,medium,high --map city-circuit --ai 5 --seconds 20 --out <file>` | Frame-rate measurement on this computer's **real GPU** (section 4d). Starts the server on port 8766 and Chrome **without** software WebGL (port 9456), runs hand tracking on the fake camera, then races at each quality level and samples the frame times. Fails if Chrome only has the software renderer (add `--headful` for a visible window) or if hand tracking stalls. `--no-tracker` measures the graphics alone; `--no-art` blocks the photo art (the code-made look); `--query perfStep=4` adds a query string to the game page. Each level records whether the photo art was used (`art`). | about 2 min |
+| `npm run smoke` | Starts the server on 127.0.0.1:8765 and a headless Chrome (fake camera, port 9455), then plays through the app (list in section 4). Results and screenshots go to `.smoke/` (git-ignored). Needs Chrome; set `CHROME=/path/to/chrome` if it isn't found. `ONLY=editor npm run smoke` runs matching tests only; tests that use the main page also need the menu test, for example `ONLY=menu,controls`. | about 14 min |
+| `npm run smoke -- --evidence` | The same, and also copies the report to `docs/evidence/<date>-smoke.json` and the screenshots to `docs/screenshots/<date>_*.png` (local date) | about 14 min |
+| `npm run perf -- --levels low,medium,high --map city-circuit --ai 5 --seconds 20 --out <file>` | Frame-rate measurement on this computer's **real GPU** (section 4d). Starts the server on port 8766 and Chrome **without** software WebGL (port 9456), runs hand tracking on the fake camera, then races at each quality level and samples the frame times. Tracking alone is sampled first, on the set-up screen, where no 3D scene runs. Fails if Chrome only has the software renderer (add `--headful` for a visible window) or if hand tracking stalls. `--no-tracker` measures the graphics alone; `--no-art` blocks the photo art (the code-made look); `--query perfStep=4` adds a query string to the game page. Each level records whether the photo art was used (`art`). | about 2 min |
 | `npm run docs:check` | Checks every relative link in `README.md` and `docs/`: the file exists, `#heading` anchors exist, `#L10-L20` line ranges fit in the file | under 1 s |
 
 The smoke test uses Chrome's fake camera, a moving test pattern. It shows that hand tracking **loads and runs** under the page's security policy, not that it tracks real hands.
@@ -175,7 +175,7 @@ Work follows [blueprint/2026-12-27-visual-overhaul-plan.md](blueprint/2026-12-27
   - [City Circuit, Medium](evidence/2026-12-27-3d/city-circuit-medium.png), [City Circuit corner, Medium](evidence/2026-12-27-3d/city-circuit-medium-at44.png), [Oval bend, Medium](evidence/2026-12-27-3d/oval-raceway-medium-at130.png), [City Circuit, Low](evidence/2026-12-27-3d/city-circuit-low.png), [Oval bend, Low](evidence/2026-12-27-3d/oval-raceway-low-at130.png).
   - In the smoke test's "race in the 3D view" case (City Circuit, default quality, same view), triangles per frame went from 124,896 to 234,092 (mostly window panes) and draw calls from 182 to 192. Low on the real GPU: about 46,000 triangles. The frame-rate effect is measured with Auto (plan Task 13). `[RUNTIME]`
 - Full smoke run: **26 of 26 passed** (about 8½ minutes). `[RUNTIME]`
-- Not right yet: the cone-shaped trees look pale under the sky light. Left for the sunset and final-look tasks (16, 18).
+- Not right yet: the cone-shaped trees look pale under the sky light. Left for the final-look task (18); the sunset task (16) did not change the trees.
 
 **Original cars (plan Task 12):**
 - New smoke case "3D: every car style builds at the physics size with the renderer contract": it failed first (`/src/render/cars.js` not found), then passed. Every style at both detail levels measures 49.5–50.3 long and 30 wide (the physics car is 50 × 30), with four wheels, two steerable front pivots, the flame, the shield and the brake-light material. `[RUNTIME]`
@@ -206,6 +206,35 @@ Work follows [blueprint/2026-12-27-visual-overhaul-plan.md](blueprint/2026-12-27
   - After two changes, the leader is framed low on the right and the camera stops in front of walls: [menu-3d.png](evidence/2026-12-27-screens/menu-3d.png), [menu-3d-later.png](evidence/2026-12-27-screens/menu-3d-later.png).
   - The wall test has a unit test (`rayClearance` in `tests/render.test.mjs`). It failed first ("does not provide an export named 'rayClearance'"), then passed. `npm test`: 68 of 68. `[RUNTIME]`
 - Full smoke runs: **29 of 29 passed** before the camera changes and again after them (about 10 minutes of cases each), with no page exceptions. `[RUNTIME]`
+
+**Effects: bloom, the speed effect and anti-aliasing (plan Task 15, 2026-12-28):**
+- Two new smoke cases, "3D effects: Medium has bloom, speed and FXAA; split screen and AR have no speed effect" and "3D effects: resizing mid-race keeps the effects the size of the canvas" (Review Focus #1: 1000×700, then 1280×720 at pixel ratio 1.5, giving a 1600×900 canvas and targets, then 800×600). Both failed first ("Medium passes: null"; "Cannot read properties of undefined (reading 'size')"), then passed. The mirror AR case also checks that AR has no effects. `[RUNTIME]`
+- Run alone, the mirror AR case missed its 20 s wait for GO. In that run it was the first case to start hand tracking, and the tracker's first GPU detection blocks the page for several seconds (KI-53). In the full suite it passed. `[RUNTIME]`
+- Full smoke run: **31 of 31 passed**, about 13 minutes of cases (10 before). The effects make SwiftShader slower. `[RUNTIME]`
+- After that run, `renderer.info` was changed to count whole frames, because the 3D race case read 1 draw call. That case was run again alone and passed: 240 draw calls, 249,084 triangles. `[RUNTIME]`
+- Real GPU: see [current/rendering-and-audio.md §2.7a](current/rendering-and-audio.md#27a-effects-bloom-the-speed-effect-and-anti-aliasing-plan-task-15-2026-12-28) and [evidence/2026-12-28-perf-effects.json](evidence/2026-12-28-perf-effects.json). `[RUNTIME]`
+
+**Sunset (plan Task 16, 2026-12-28):**
+- Two new smoke cases. "3D: sunset loads the sunset sky and lights the windows" (Oval Raceway, Medium, Sky: Sunset) checks the sky, the lit windows, the photo art, the sunset photo's download, exposure 0.9 and headlight glow 3 on every car. It failed first: `{"sky":"sunset","lit":false,"art":true,"exposure":1.05,"head":[null,null],"sunsetFile":true}`. "menu: the 3D scene keeps the day sky when the setting is sunset" (saved setting Sunset and Medium, then a reload) checks that the menu downloads the day photo and not the sunset one. It failed first: `{"skies":[".../vendor/assets/sky-sunset-2k.hdr"]}`. Both then passed. `[RUNTIME]`
+- The plan expected the first case to fail on `v.sky` being undefined; `sky` has existed since plan Task 10, so it failed on the lit windows instead.
+- Real-GPU screenshots (Medium, 1280×720): with only the plan's values (exposure 0.9) the picture was washed out almost to white, with and without bloom. The sunset photo was then measured and dimmed ([current/rendering-and-audio.md §2.1b](current/rendering-and-audio.md#21b-sunset-plan-task-16-2026-12-28)). After that: [City Circuit at sunset](evidence/2026-12-27-3d/race-sunset-city-circuit.png), [Oval Raceway at sunset](evidence/2026-12-27-3d/race-sunset-oval-raceway.png). No shadow acne with the low sun. `[RUNTIME]`
+- `npm test`: 68 of 68 (no unit test changed). `[RUNTIME]`
+- After that, the day sun was turned to where the day photo's sun is, as the design asks (5.3.2). "3D: Medium race loads the art from this server only and uses it" now also checks the sun's direction (azimuth 34.3°, 47.9° up, within 1°). It failed first (`{"az":-146.3,"el":59}`), then passed. The sunset case checks 36.8° and 12° the same way. Day screenshots on the real GPU: [City Circuit](evidence/2026-12-27-3d/race-day-city-circuit.png), [Oval Raceway](evidence/2026-12-27-3d/race-day-oval-raceway.png). `[RUNTIME]`
+- Full smoke run (before the day sun change): **32 of 33 passed**, about 19 minutes of cases. The PC was busy with other programs (about 78% CPU with no test running), and every case ran slower than in the Task 15 run. `[RUNTIME]`
+  - The failure was "menu: 3D scene runs on the menu and stops when leaving it": its 10 s wait for the scene to restart ran out. Run alone it failed once and passed once. The restart then took 8.6 s and 9.6 s, so 10 s was too tight under SwiftShader on a busy PC. Task 16 changes nothing on the menu's day-sky path.
+  - The wait is now 30 s, the same as the first start in that case, and the case reports the restart time (`restartMs`). It then passed twice alone. `[RUNTIME]`
+
+**Skid marks and sparks on High (plan Task 17, 2026-12-28):**
+- New smoke case "3D extras: High lays skid marks and throws sparks from wall hits" (Oval Raceway, High). With the race paused, it draws one frame with the player's car sliding (steering 1, speed 300, put back afterwards) and checks for skid marks; it sends the view a wall hit and checks for sparks; then it puts a `hit` event in the race and waits for the session to hand it to the view. The Medium effects case now also checks that Medium has no extras. Both failed first (`{}` and `{"fx":false}`: no extras yet), then passed: `{"fx":true,"skids":2,"sparks":40}`. `[RUNTIME]`
+- The plan's version drove into the wall with the keyboard for 3 s. High under SwiftShader draws about one frame a second, and the session advances the race at most 0.25 s per frame, so a driven slide would take tens of seconds and depend on timing. The real drive was checked on the real GPU instead: [skid marks](evidence/2026-12-27-3d/high-skids.png), [sparks](evidence/2026-12-27-3d/high-sparks.png) (6 hits, up to 45 sparks at once, 38 mark pieces). `[RUNTIME]`
+- `npm test`: 68 of 68. `[RUNTIME]`
+- Full smoke run (after Tasks 16 and 17, with the day sun change): **34 of 34 passed**, about 12 minutes of cases, with no requests to other hosts. The menu scene's restart took 10.0 s, so the old 10 s wait would only just have passed. `[RUNTIME]`
+
+**Final checks (plan Task 18, 2026-12-28):**
+- `npm test`: 68 of 68. `npm run smoke -- --evidence`: **34 of 34 passed**, 712 s of cases, no requests to other hosts ([evidence/2026-12-28-smoke.json](evidence/2026-12-28-smoke.json); screenshots `docs/screenshots/2026-12-28_*.png`). `npm run docs:check`: 1,735 links, all resolve. `[RUNTIME]`
+- Doc line links: about 180 links into `app.js`, `view3d.js`, `build-maps.mjs`, `smoke.mjs`, `vendor.mjs`, `storage.js`, `handTracker.js` and `hud.js` still pointed at line numbers from before the files grew. `docs:check` can't see this, because the old lines still exist. They now point at the current lines, and each target's text was checked against its sentence. `[CODE]`
+- Race screenshots at each level on the real GPU (City Circuit, day sky, 1280×720, about 150 km/h): [Low](evidence/2026-12-27-3d/race-level-low-city-circuit.png), [Medium](evidence/2026-12-27-3d/race-level-medium-city-circuit.png), [High](evidence/2026-12-27-3d/race-level-high-city-circuit.png). On a straight, Medium and High look alike: High's extras show only when sliding or hitting a wall ([High extras](evidence/2026-12-27-3d/high-skids.png)). `[RUNTIME]`
+- Frame rates and the time to start a race: [§4d-4](#4d-4-final-measurements-2026-12-28-plan-task-18).
 
 ## 4d. Performance on this PC (2026-12-27, plan Task 8)
 
@@ -279,6 +308,51 @@ What this shows `[RUNTIME]`:
 | Auto, second race | 20.4 | 20.9 | 0 | nothing |
 
 So with hand tracking Auto now keeps the photo look, at about the frame rate Low gave (22–24 fps). The design's 45 fps target with tracking is still out of reach on this PC (Q-19).
+
+### 4d-4. Final measurements (2026-12-28, plan Task 18)
+
+**Set-up:** the same as 4d.
+- Headless Chrome 159 on the real Intel GPU, 1280×720.
+- City Circuit, the player plus 5 AI cars, keyboard driving.
+- Hand tracking on Chrome's fake camera, which shows no hands, so every frame takes the tracker's slowest path.
+- 30 s per level, with every change up to plan Task 17.
+- The menu now runs its own 3D scene (plan Task 14), so `perf.mjs` measures tracking alone on the set-up screen instead of the menu.
+- Evidence: [tracking on](evidence/2026-12-28-perf-final.json), [tracking off](evidence/2026-12-28-perf-final-no-tracker.json). `[RUNTIME]`
+
+| Level | Frames per second, tracking on | 95% of frames within | Hand-tracking fps | Photo art | Frames per second, tracking off | 2026-12-27 baseline, tracking on (4d) |
+|---|---|---|---|---|---|---|
+| Tracking alone (set-up screen) | 29.8 | – | 29.8 (32.3 ms per detection) | – | – | 31.2 (menu); tracker 31.4 |
+| Low | 30.5 | 50.0 ms | 30.7 | no | 59.9 | 30.9 |
+| Medium | 28.7 | 50.1 ms | 29.2 | yes | 59.9 | 30.1 |
+| High | 27.5 | 50.1 ms | 28.1 | yes | 60.0 | 29.7 |
+| Auto | 29.8 | 50.1 ms | 30.1 | yes, step 0 | 59.6 | – |
+
+**Time from clicking Start to the race's first frame:**
+- Measured with a scratch script that watches every animation frame, three rounds each.
+- "Before" is commit ac6babe, the last one before the visual overhaul, run from a temporary worktree that was removed afterwards. Its Medium is the old code-made look with shadows.
+- The PC was busy with other programs (about 78% CPU with no test running).
+- Evidence: [evidence/2026-12-28-start-times.json](evidence/2026-12-28-start-times.json). `[RUNTIME]`
+
+| Case | Before | After | Longest freeze after |
+|---|---|---|---|
+| Low | 0.71–0.90 s | 0.79–0.94 s | 0.40–0.73 s |
+| Medium, photo art already loaded by the menu's 3D scene | 0.83–0.93 s (2.3 s in the first, cold round) | **1.87–2.15 s** | 1.46–1.66 s |
+| Medium, menu scene never ran (renderer saved as 2D first, so the race loads the art itself) | – | 2.6–2.8 s; 11.4 s in the first, cold round | 1.6 s; 8.2 s cold |
+
+**Against the design's targets:** `[RUNTIME]`
+
+| Target | Result | Met? |
+|---|---|---|
+| Low no slower than today's Low | 30.5 against 30.9 fps. Tracking alone was 29.8 against 31.4, so the PC was a little busier. | Yes, within the run-to-run spread |
+| Medium, or the Auto step, at least 45 fps with tracking on | Medium 28.7, Auto 29.8 | **No** (Q-19, KI-52) |
+| Auto settles above Low (step 4 or better) | Step 0, the full photo look | Yes, since D-010 |
+| Hand tracking at most 10% below the baseline | Alone 29.8 against 31.4 fps (−5%); 28.1–30.7 fps in races | Yes |
+| First race start, after the menu has loaded the art, at most 1 s slower | +1.03 s at the median (1.96 s against 0.93 s); +0.95 to +1.3 s across rounds | **Just over** (KI-55) |
+
+**What this shows:** `[RUNTIME]`
+- **Hand tracking still sets the frame rate** (KI-52). With tracking off, every level runs at the screen's 60 fps, with 95% of frames within 16.9 ms. With it on, every level, Low included, runs at 27–31 fps. The photo look costs 2–3 fps against Low with tracking on, and nothing with it off.
+- **Why the plan's graphics levers were not tried:** the plan's levers for a missed target are a lower bloom resolution, a cheaper speed effect, and fewer trees and windows on Medium. None of them can help: Low draws far less than any of them would save, and it doesn't pass 31 fps either. The ways out are in Q-19: detecting hands in a Web Worker, or less often.
+- **The slower start is the race's first frame.** It compiles the shaders and uploads the photo textures (KI-55); the countdown is running then. If the menu's scene never ran, the race also fetches and prepares the art: 11 s on the first, cold run and about 2.7 s after that.
 
 ## 5. Manual checks (not yet done by a person)
 

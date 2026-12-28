@@ -54,9 +54,10 @@ const PROFILES = Object.freeze({
 /**
  * One car as a THREE.Group, front towards -z.
  * @param {string} color  paint colour
- * @param {{ style?: 'coupe'|'hatch'|'gt', ghost?: boolean, detail?: 'full'|'low' }} [o]
+ * @param {{ style?: 'coupe'|'hatch'|'gt', ghost?: boolean, detail?: 'full'|'low', headlights?: number }} [o]
+ *   headlights: the head lights' glow (3 at sunset, plan Task 16)
  */
-export function makeCarModel(color, { style = 'coupe', ghost = false, detail = 'full' } = {}) {
+export function makeCarModel(color, { style = 'coupe', ghost = false, detail = 'full', headlights = 1.2 } = {}) {
   const p = PROFILES[style] || PROFILES.coupe;
   const full = detail !== 'low';
   const W = CAR.width;
@@ -107,7 +108,7 @@ export function makeCarModel(color, { style = 'coupe', ghost = false, detail = '
   }
 
   // lights: emissive head and tail lights (the tail material is the brake light)
-  const head = new THREE.MeshStandardMaterial({ color: 0xfff6d0, emissive: 0xfff2c0, emissiveIntensity: 1.2 });
+  const head = new THREE.MeshStandardMaterial({ color: 0xfff6d0, emissive: 0xfff2c0, emissiveIntensity: headlights });
   const tail = new THREE.MeshStandardMaterial({ color: 0x550000, emissive: 0xff1a1a, emissiveIntensity: 0.6 });
   const frontZ = Math.min(...p.top.map(([z]) => z)) - BEVEL * 0.8; // the bevel grows the outline by this
   const backZ = Math.max(...p.top.map(([z]) => z)) + BEVEL * 0.8;
@@ -130,7 +131,7 @@ export function makeCarModel(color, { style = 'coupe', ghost = false, detail = '
   shield.visible = false;
   g.add(flame, shield);
 
-  g.userData = { wheels, front, flame, shield, brake: { material: tail }, fade: ghost ? 0 : 1, style };
+  g.userData = { wheels, front, flame, shield, brake: { material: tail }, head: { material: head }, fade: ghost ? 0 : 1, style };
   return g;
 }
 

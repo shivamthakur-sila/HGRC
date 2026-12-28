@@ -1,0 +1,112 @@
+{
+  "date": "2026-12-28",
+  "gpu": "ANGLE (Intel, Intel(R) Graphics (0x0000A7AC) Direct3D11 vs_5_0 ps_5_0, D3D11), headless Chrome on the real GPU",
+  "setup": "City Circuit, the player plus 5 AI cars, keyboard, 1280x720. ms = from clicking Start to the race view's first drawn frame (watched on every animation frame); longestGapMs = the longest time between two animation frames in that span (the page is frozen for that long). Three rounds each. The PC was busy with other programs (about 78% CPU without the test).",
+  "before": {
+    "commit": "ac6babe (the last commit before the visual overhaul)",
+    "note": "Its Medium is the code-made look with shadows; \"art not loaded\" there just means Medium.",
+    "runs": [
+      {
+        "name": "low",
+        "ms": 904,
+        "longestGapMs": 593,
+        "art": false,
+        "shadows": false
+      },
+      {
+        "name": "medium, art not loaded",
+        "ms": 2308,
+        "longestGapMs": 2058,
+        "art": false,
+        "shadows": true
+      },
+      {
+        "name": "low",
+        "ms": 877,
+        "longestGapMs": 424,
+        "art": false,
+        "shadows": false
+      },
+      {
+        "name": "medium, art not loaded",
+        "ms": 925,
+        "longestGapMs": 499,
+        "art": false,
+        "shadows": true
+      },
+      {
+        "name": "low",
+        "ms": 714,
+        "longestGapMs": 388,
+        "art": false,
+        "shadows": false
+      },
+      {
+        "name": "medium, art not loaded",
+        "ms": 831,
+        "longestGapMs": 466,
+        "art": false,
+        "shadows": true
+      }
+    ]
+  },
+  "after": {
+    "note": "This branch with Tasks 1-17. \"art not loaded\": the renderer setting was saved as 2D before the reload, so the menu scene never ran and the race loaded the art itself.",
+    "runs": [
+      {
+        "name": "low",
+        "ms": 944,
+        "longestGapMs": 729,
+        "art": false
+      },
+      {
+        "name": "medium, art not loaded",
+        "ms": 11359,
+        "longestGapMs": 8164,
+        "art": true
+      },
+      {
+        "name": "medium, art loaded by the menu",
+        "ms": 2146,
+        "longestGapMs": 1659,
+        "art": true
+      },
+      {
+        "name": "low",
+        "ms": 849,
+        "longestGapMs": 442,
+        "art": false
+      },
+      {
+        "name": "medium, art not loaded",
+        "ms": 2846,
+        "longestGapMs": 1660,
+        "art": true
+      },
+      {
+        "name": "medium, art loaded by the menu",
+        "ms": 1872,
+        "longestGapMs": 1461,
+        "art": true
+      },
+      {
+        "name": "low",
+        "ms": 790,
+        "longestGapMs": 395,
+        "art": false
+      },
+      {
+        "name": "medium, art not loaded",
+        "ms": 2646,
+        "longestGapMs": 1635,
+        "art": true
+      },
+      {
+        "name": "medium, art loaded by the menu",
+        "ms": 1955,
+        "longestGapMs": 1495,
+        "art": true
+      }
+    ]
+  }
+}

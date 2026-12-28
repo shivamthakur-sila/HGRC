@@ -75,6 +75,7 @@ Fetched by `npm run vendor` into `vendor/assets/` (not committed), pinned in [sc
 - **Source:** Poly Haven only, single files from `dl.polyhaven.org`. Each link was checked with one HEAD request and each file downloaded once; no site crawling (Poly Haven's terms forbid scraping).
 - **Licence:** **CC0 1.0** ("CC0" on each asset's own page, linking to [polyhaven.com/license](https://polyhaven.com/license), read on 2026-12-27). CC0 needs no attribution; the authors are listed here anyway. The full licence page was not re-read.
 - **Date:** 2026-12-27. **Total:** 20 files, 24,763,134 bytes (about 23.6 MB; the budget is 40 MB).
+- **Checked 2026-12-28** (plan Task 18): each of the 20 files in `vendor/assets/` matches its SHA-256 pin in `scripts/vendorLib.mjs`, and its name, direct link and SHA-256 appear in the table below. No art was added after 2026-12-27. `[RUNTIME]`
 - The two skies are Poly Haven's "Pure Sky" edits of other HDRIs; the parent assets were not checked separately.
 - First-choice candidates from the plan were used, except plaster: `rough_plaster` returned 404, so `painted_plaster_wall` (the plan's second choice) is used.
 - Texture tile sizes in the manifest come from each page's stated width ("3m wide" and so on).

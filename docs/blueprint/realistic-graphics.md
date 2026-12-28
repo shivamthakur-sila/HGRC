@@ -1,7 +1,15 @@
 # Future goal: realistic graphics
 
-> **Status: `[PROPOSED]`, still a future goal.** `[OWNER]`: "add more realistic graphics later than the current skeletal simulation. Treat this as a future goal, not something already built."
+> **Status: partly built on 2026-12-28 by the visual overhaul (D-009); the rest is still `[PROPOSED]`, a future goal.** `[OWNER]`: "add more realistic graphics later than the current skeletal simulation. Treat this as a future goal, not something already built."
 > **2026-12-23:** the prerequisite G0 (renderer separate from the simulation) is built, and the new app has a basic, low-poly three.js view with quality levels (part of G1). **Realism (G2 onwards) has not started.** See [../current/rendering-and-audio.md](../current/rendering-and-audio.md); the classic look is in [../classic/rendering-and-audio.md](../classic/rendering-and-audio.md).
+> **2026-12-28: partly built by the visual overhaul (D-009).** The parts now built:
+> - CC0 photo materials and an HDR sky photo for light (Day or Sunset);
+> - physically based materials, tone mapping, bloom, FXAA or SMAA, and a speed effect;
+> - three original code-built car styles;
+> - skid marks and sparks on High;
+> - Auto quality.
+>
+> Not built: detailed or glTF models, level of detail, compressed textures, streaming and WebXR. See section 7 of [../current/rendering-and-audio.md](../current/rendering-and-audio.md#7-compared-with-the-realistic-graphics-plan) for item by item.
 
 ## 1. Starting point (current, for contrast)
 | Aspect | Today `[CODE]` / `[RUNTIME]` |

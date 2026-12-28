@@ -1,6 +1,6 @@
 # Multiplayer: split screen and online
 
-> Status: describes the new app's code of 2026-12-23, committed locally on 2026-12-23 on branch `hand-steering-build` (not pushed; parent commit `f8ca25b`). This includes the hardening changes made later that day. The classic app in [../classic/](../classic/architecture.md) is single-player only.
+> Status: describes the **new-app code as of 2026-12-28** on branch `hand-steering-build`, after the visual overhaul (D-009). It is committed locally and not pushed. It was first written for the code of 2026-12-23 (parent commit `f8ca25b`). Line references point at the code as of 2026-12-28. Re-check them after any change: `npm run docs:check` catches anchors past the end of a file, not anchors that have shifted. The online code was hardened later on 2026-12-23. The classic app in [../classic/](../classic/architecture.md) is single-player only.
 > Tags: `[CODE]` from reading the source (the default in this doc), `[RUNTIME]` observed on 2026-12-23 (Windows 11, headless Chrome 159, Node 24; see [../running-and-testing.md](../running-and-testing.md)), `[INFERRED]` a reasoned conclusion, `[UNKNOWN]` not determined.
 > Line links point at the working tree of 2026-12-23. Re-check them after the code changes.
 
@@ -29,10 +29,10 @@ These were made while building, **without owner confirmation**. They are provisi
 ## 2. Split screen (local multiplayer)
 
 ### Set-up `[CODE]`
-- "Split screen" opens set-up with exactly two player rows ([app.js:223](../../src/game/app.js#L223), [app.js:239-255](../../src/game/app.js#L239-L255)). Each row picks a controller from the same list as solo play ([app.js:22-32](../../src/game/app.js#L22-L32)): keyboard, hand options, gamepad 1 or 2, phone tilt, touch buttons. See [controls.md](controls.md).
-- **Sharing one keyboard:** player 1 gets the WASD layout, player 2 the arrow-key layout ([app.js:318](../../src/game/app.js#L318)). The set-up hints read "WASD + Space" and "arrows + Enter" ([app.js:252](../../src/game/app.js#L252)).
-- **Two camera players:** if both pick a hand option, they are switched to `hand-left` and `hand-right`. They share one camera and one hand tracker; each steers with one hand on their half of the image ([app.js:280-282](../../src/game/app.js#L280-L282), [app.js:309-314](../../src/game/app.js#L309-L314)).
-- **Cars:** the players are entrants `P1` and `P2`, named from Settings, with their own colours. AI cars (0–6) fill the front of the grid; the humans start at the back ([app.js:459-468](../../src/game/app.js#L459-L468)).
+- "Split screen" opens set-up with exactly two player rows ([app.js:254](../../src/game/app.js#L254), [app.js:279-295](../../src/game/app.js#L279-L295)). Each row picks a controller from the same list as solo play ([app.js:22-32](../../src/game/app.js#L22-L32)): keyboard, hand options, gamepad 1 or 2, phone tilt, touch buttons. See [controls.md](controls.md).
+- **Sharing one keyboard:** player 1 gets the WASD layout, player 2 the arrow-key layout ([app.js:360](../../src/game/app.js#L360)). The set-up hints read "WASD + Space" and "arrows + Enter" ([app.js:292](../../src/game/app.js#L292)).
+- **Two camera players:** if both pick a hand option, they are switched to `hand-left` and `hand-right`. They share one camera and one hand tracker; each steers with one hand on their half of the image ([app.js:322-324](../../src/game/app.js#L322-L324), [app.js:351-356](../../src/game/app.js#L351-L356)).
+- **Cars:** the players are entrants `P1` and `P2`, named from Settings, with their own colours. AI cars (0–6) fill the front of the grid; the humans start at the back ([app.js:493-502](../../src/game/app.js#L493-L502)).
 - **One session:** a single `GameSession` with role `local` polls both inputs each frame and feeds them into the same race step ([session.js:129-134](../../src/game/session.js#L129-L134), [session.js:216-238](../../src/game/session.js#L216-L238)).
 
 ### Viewports `[CODE]`
@@ -40,19 +40,19 @@ These were made while building, **without owner confirmation**. They are provisi
   - if it is at least 1.2 times as wide as it is high: two views side by side;
   - otherwise: one view above the other;
   - a gap of about 2 px separates them.
-- One canvas holds both views. The 2D view draws each in turn ([view2d.js:41-48](../../src/render/view2d.js#L41-L48)); the 3D view sets a WebGL viewport and scissor per view ([view3d.js:432-442](../../src/render/view3d.js#L432-L442)).
+- One canvas holds both views. The 2D view draws each in turn ([view2d.js:41-48](../../src/render/view2d.js#L41-L48)); the 3D view sets a WebGL viewport and scissor per view ([view3d.js:365-381](../../src/render/view3d.js#L365-L381); with the effects, [effects.js:17-49](../../src/render/effects.js#L17-L49)).
 - Each player has a HUD panel placed over their view ([hud.js:68-81](../../src/ui/hud.js#L68-L81)). One minimap, at the top right of player 1's view, shows both players' cars ([session.js:192](../../src/game/session.js#L192)).
 - The layout is recomputed when the window is resized ([session.js:115-120](../../src/game/session.js#L115-L120)).
 - Each human car has its own engine sound, at 0.6 volume when there are two players ([session.js:197-201](../../src/game/session.js#L197-L201)).
 
 ### Limits `[CODE]`
 - **Two players at most.** Set-up creates two rows, and `splitRects` only makes one or two rectangles.
-- **Mirror AR** is hidden in split screen ([app.js:236](../../src/game/app.js#L236)) and needs a single player ([app.js:477](../../src/game/app.js#L477)).
+- **Mirror AR** is hidden in split screen ([app.js:276](../../src/game/app.js#L276)) and needs a single player ([app.js:511](../../src/game/app.js#L511)).
 - **Auto-pause when hands are lost** applies only with one player ([session.js:142-154](../../src/game/session.js#L142-L154)). Manual pause works.
 - Nothing stops both players choosing the same device, for example both "Gamepad 1". Both cars would then follow the same input. `[INFERRED]`
-- **Split screen and online cannot be combined.** Online, each browser has exactly one local player ([app.js:709](../../src/game/app.js#L709), [app.js:754](../../src/game/app.js#L754)).
+- **Split screen and online cannot be combined.** Online, each browser has exactly one local player ([app.js:802](../../src/game/app.js#L802), [app.js:847](../../src/game/app.js#L847)).
 
-`[RUNTIME]` The 2026-12-23 browser smoke test ran a split-screen race with two keyboards in the 3D view ([smoke.mjs:378-398](../../scripts/smoke.mjs#L378-L398)). It rendered ([screenshot](../screenshots/2026-12-23_split-screen.png)), and both cars moved: progress 365 and 257 after 3 s with both throttle keys held in the [final run](../evidence/2026-12-23-smoke.json) (408 and 268 in the [first recorded run](../evidence/2026-12-23-smoke-first-run.json)). The test records no frame rate. `[UNKNOWN]`
+`[RUNTIME]` The 2026-12-23 browser smoke test ran a split-screen race with two keyboards in the 3D view ([smoke.mjs:576-597](../../scripts/smoke.mjs#L576-L597)). It rendered ([screenshot](../screenshots/2026-12-23_split-screen.png)), and both cars moved: progress 365 and 257 after 3 s with both throttle keys held in the [final run](../evidence/2026-12-23-smoke.json) (408 and 268 in the [first recorded run](../evidence/2026-12-23-smoke-first-run.json)). The test records no frame rate. `[UNKNOWN]`
 
 ## 3. Online topology `[CODE]`
 
@@ -118,9 +118,9 @@ sequenceDiagram
   H->>G: ctl: ev (race events, on steps that have any)
 ```
 
-Code: [app.js:664-685](../../src/game/app.js#L664-L685) (create), [app.js:717-740](../../src/game/app.js#L717-L740) (join), [online.js:45-74](../../src/net/online.js#L45-L74) (host signalling), [online.js:199-219](../../src/net/online.js#L199-L219) (guest signalling), [app.js:688-715](../../src/game/app.js#L688-L715) (start).
+Code: [app.js:757-778](../../src/game/app.js#L757-L778) (create), [app.js:810-833](../../src/game/app.js#L810-L833) (join), [online.js:45-74](../../src/net/online.js#L45-L74) (host signalling), [online.js:199-219](../../src/net/online.js#L199-L219) (guest signalling), [app.js:781-808](../../src/game/app.js#L781-L808) (start).
 
-**Late joiners.** A `join` that reaches the host after "Start race" is not connected. The host answers through the server with the signal data `{ busy: true }` ([online.js:47-51](../../src/net/online.js#L47-L51)). The guest turns that into "That race has already started. Join again when the host is back in the lobby." and leaves the room, which frees the slot ([online.js:207](../../src/net/online.js#L207), [app.js:772-779](../../src/game/app.js#L772-L779)).
+**Late joiners.** A `join` that reaches the host after "Start race" is not connected. The host answers through the server with the signal data `{ busy: true }` ([online.js:47-51](../../src/net/online.js#L47-L51)). The guest turns that into "That race has already started. Join again when the host is back in the lobby." and leaves the room, which frees the slot ([online.js:207](../../src/net/online.js#L207), [app.js:865-872](../../src/game/app.js#L865-L872)).
 
 ## 4. Signalling server
 
@@ -244,14 +244,14 @@ The pages also carry their own CSP in a `<meta>` tag, for example [index.html:8]
 - The `state` channel never chunks.
 
 ### ICE configuration `[CODE]`
-- Each `RTCPeerConnection` gets the player's ICE server list ([peer.js:36](../../src/net/peer.js#L36)). By default the list is empty: the stored setting is `iceServers: ''` ([storage.js:21](../../src/game/storage.js#L21)).
+- Each `RTCPeerConnection` gets the player's ICE server list ([peer.js:36](../../src/net/peer.js#L36)). By default the list is empty: the stored setting is `iceServers: ''` ([storage.js:24](../../src/game/storage.js#L24)).
 - Settings → Online has a free-text field "STUN/TURN servers" ([index.html:143-146](../../index.html#L143-L146)).
 - `parseIceServers(text)` ([peer.js:10-30](../../src/net/peer.js#L10-L30)) splits the text on whitespace and commas, then for each entry:
   - `turn:USER:PASSWORD@host:port` (or `turns:`): a TURN server with a login. The user name and password are URL-decoded, so `@` in a password is written `%40`. It becomes `{ urls: 'turn:host:port', username, credential }`.
   - any other entry starting with `stun:`, `turn:` or `turns:` (any case): a URL without a login.
   - anything else is dropped.
   - The result is `[{ urls: [all URLs without a login] }, ...one entry per TURN login]`, or `[]`.
-- The setting is read when a player creates or joins a room. Each side uses its own setting ([app.js:670](../../src/game/app.js#L670), [app.js:729](../../src/game/app.js#L729)).
+- The setting is read when a player creates or joins a room. Each side uses its own setting ([app.js:763](../../src/game/app.js#L763), [app.js:822](../../src/game/app.js#L822)).
 - The TURN password is stored with the other settings in the browser's `localStorage`, in plain text, and shown in the settings field.
 - No trickle ICE: offers and answers wait for gathering to finish or for 2.5 s, whichever comes first. Candidates found after that are never sent ([peer.js:115-127](../../src/net/peer.js#L115-L127)). A slow STUN or TURN server could therefore be missed. `[INFERRED]`
 
@@ -274,8 +274,8 @@ The pages also carry their own CSP in a `<meta>` tag, for example [index.html:8]
 - The host acts only on `ready` (on `ctl`) and `in` (on `state`) from a guest. An `in` message only ever drives that guest's own car: the car is looked up from the link the message came on, not from the message ([online.js:95-118](../../src/net/online.js#L95-L118)).
 - The guest ignores every `signal` that does not come from the host ([online.js:206](../../src/net/online.js#L206)).
 - The guest's code also raises `closed` itself, with a reason ([online.js:207-217](../../src/net/online.js#L207-L217)): `busy` (late join), `host-left` (the server reported the host gone) or `lost` (the link closed). See "Leaving and disconnects" below.
-- Entrants in `config`: `{ id, name, kind: 'ai' | 'human', color, level? (AI only), peer? (humans: 'h' or the peer id) }` ([app.js:699-703](../../src/game/app.js#L699-L703)).
-- Race events: `count`, `go`, `hit`, `bump`, `lap`, `finish`, `pickup`, `boost`, `shield`, `flash`, `blocked`, `respawn`, `end` ([race.js](../../src/sim/race.js)). Guests use them only for sounds and HUD messages; all state comes from snapshots ([session.js:254-275](../../src/game/session.js#L254-L275)).
+- Entrants in `config`: `{ id, name, kind: 'ai' | 'human', color, level? (AI only), peer? (humans: 'h' or the peer id) }` ([app.js:792-796](../../src/game/app.js#L792-L796)).
+- Race events: `count`, `go`, `hit`, `bump`, `lap`, `finish`, `pickup`, `boost`, `shield`, `flash`, `blocked`, `respawn`, `end` ([race.js](../../src/sim/race.js)). Guests use them only for sounds and HUD messages; all state comes from snapshots ([session.js:254-276](../../src/game/session.js#L254-L276)).
 
 ### Input encoding `[CODE]`
 `encodeInput` turns an input into a 7-number array; `decodeInput` turns it back and clamps it ([online.js:11-21](../../src/net/online.js#L11-L21)).
@@ -327,14 +327,14 @@ Per car, in order: `id`, `x`, `y` (0.1), `angle` (0.001 rad), `speed` (0.1), `st
 `Race.applySnapshot()` ([race.js:339-377](../../src/sim/race.js#L339-L377)) copies all of this into the guest's race. It marks a car finished once and never un-finishes it, appends a lap time when `lapsDone` goes up, recomputes progress and places. The size of a snapshot in bytes was not measured. `[UNKNOWN]`
 
 ### Guest: prediction and reconciliation `[CODE]`
-Each 1/60 s step on a guest ([session.js:278-293](../../src/game/session.js#L278-L293)):
+Each 1/60 s step on a guest ([session.js:279-294](../../src/game/session.js#L279-L294)):
 1. Send this step's input.
 2. If the race is in the `racing` phase and the own car has not finished, move **only the own car** with the same car physics and wall collisions as the host.
 3. Advance the race clock; the next snapshot overwrites it.
 
 The guest never runs the race rules: countdown, laps, finish, pickups, items, respawns and car-to-car contacts all come from the host. The race leaves the countdown on a guest only when a snapshot says so.
 
-When a snapshot arrives ([session.js:296-326](../../src/game/session.js#L296-L326)):
+When a snapshot arrives ([session.js:297-327](../../src/game/session.js#L297-L327)):
 1. Store the other cars' positions with the arrival time for interpolation (the last 3 snapshots are kept).
 2. Remember where the own car was predicted to be.
 3. Apply the snapshot. This also moves the own car to where the host has it.
@@ -343,7 +343,7 @@ When a snapshot arrives ([session.js:296-326](../../src/game/session.js#L296-L32
 6. Reset the car's "previous position" so the renderer does not smooth it further.
 
 ### Other cars: interpolation `[CODE]`
-Every frame, for every car except the own one ([session.js:328-348](../../src/game/session.js#L328-L348)):
+Every frame, for every car except the own one ([session.js:329-349](../../src/game/session.js#L329-L349)):
 - take the last two snapshots, a and b;
 - k = (now − arrival of b) / (gap between the arrivals of a and b, at least 16 ms), capped at 1.25;
 - position = a + (b − a) × k; the angle turns the short way round.
@@ -351,33 +351,33 @@ Every frame, for every car except the own one ([session.js:328-348](../../src/ga
 So other cars are drawn about one snapshot gap (about 50 ms) behind the newest snapshot. When a snapshot is late they are extrapolated by at most a quarter of a gap. `[INFERRED]`
 
 ### Starting a race `[CODE]`
-Host ([app.js:688-715](../../src/game/app.js#L688-L715), [online.js:124-143](../../src/net/online.js#L124-L143)):
+Host ([app.js:781-808](../../src/game/app.js#L781-L808), [online.js:124-143](../../src/net/online.js#L124-L143)):
 1. The host picks map, laps, pickups, AI count (0–4) and difficulty, its own controller and view, then presses "Start race".
-2. The host's controller is prepared first ([app.js:697](../../src/game/app.js#L697)). For hand steering this opens the camera, which can take seconds.
+2. The host's controller is prepared first ([app.js:790](../../src/game/app.js#L790)). For hand steering this opens the camera, which can take seconds.
 3. Only then are the entrants listed: AI cars first (at most 7 minus the number of guests; the classic neural-network AI is off online), then the host (`id 'h'`), then every **connected** guest (`id` = peer id). Guests still connecting are left out. From here to sending `start` there is no `await`, so no guest can connect in between.
 4. `startRace` marks the room as started (later joins get `busy`), creates an input queue for each guest car, sends `start` to every link and waits until every connected guest has sent `ready`, or 15 s.
 5. The host builds its race and starts its session with role `host`. The 3-second countdown runs on the host.
 
-Guest ([app.js:747-758](../../src/game/app.js#L747-L758)):
+Guest ([app.js:840-851](../../src/game/app.js#L840-L851)):
 1. Builds the same race from the map data, seed, laps, pickups and entrants. Its own car is the entrant whose `peer` equals `you`. AI cars get no driver on the guest; snapshots move them.
 2. Sends `ready`, then starts a session with role `client`.
 
-The guest's controller was prepared when it joined the room ([app.js:726](../../src/game/app.js#L726)). For hand steering, the camera therefore opens at join time.
+The guest's controller was prepared when it joined the room ([app.js:819](../../src/game/app.js#L819)). For hand steering, the camera therefore opens at join time.
 
-**Hand players online** skip the hand-check screen. On both sides, hand inputs start calibrating when the session starts, and a notice says "Hold your hands up, open and level: calibrating during the countdown." ([app.js:541-546](../../src/game/app.js#L541-L546), [app.js:760](../../src/game/app.js#L760), [app.js:805](../../src/game/app.js#L805)).
+**Hand players online** skip the hand-check screen. On both sides, hand inputs start calibrating when the session starts, and a notice says "Hold your hands up, open and level: calibrating during the countdown." ([app.js:548-554](../../src/game/app.js#L548-L554), [app.js:803](../../src/game/app.js#L803), [app.js:848](../../src/game/app.js#L848)).
 
 ### Finish, results and back to the lobby `[CODE]`
 - The host's race ends when every racer has finished, every human has finished, or 40 s after the winner ([race.js:272-282](../../src/sim/race.js#L272-L282)).
 - Each browser shows results 2.2 s after its race reaches `finished` ([session.js:202-205](../../src/game/session.js#L202-L205)). A guest builds its table from its snapshot-fed copy of the race.
-- The host's results screen offers "Back to the lobby". Guests see "Waiting for the host to start the next race." and no button ([app.js:540-543](../../src/game/app.js#L540-L543)).
-- "Back to the lobby" clears the started flag, removes players who left, sends `lobby-return` and then a fresh `lobby` ([online.js:170-175](../../src/net/online.js#L170-L175)). Guests go back to the online set-up screen ([app.js:763-771](../../src/game/app.js#L763-L771)). The next race gets a new random seed.
+- The host's results screen offers "Back to the lobby". Guests see "Waiting for the host to start the next race." and no button ([app.js:599-603](../../src/game/app.js#L599-L603)).
+- "Back to the lobby" clears the started flag, removes players who left, sends `lobby-return` and then a fresh `lobby` ([online.js:170-175](../../src/net/online.js#L170-L175)). Guests go back to the online set-up screen ([app.js:856-864](../../src/game/app.js#L856-L864)). The next race gets a new random seed.
 
 ### Leaving and disconnects `[CODE]`
-**Ways to leave:** "Back" in the lobby, "Menu" on the results screen, or, during a race, the pause button (or Esc or P), which opens the **"Online race" menu**. That menu does not stop the race; it says "The race goes on while this menu is open." and then, for a guest, "If you quit, the computer drives your car", or for the host, "You are the host: if you quit, the race ends for everyone." It hides "Restart". Its "Quit to menu" leaves the room ([app.js:578-602](../../src/game/app.js#L578-L602), [app.js:614-621](../../src/game/app.js#L614-L621)). Closing or reloading the tab also leaves the room: a `pagehide` listener calls the same leave code ([app.js:622-623](../../src/game/app.js#L622-L623)).
+**Ways to leave:** "Back" in the lobby, "Menu" on the results screen, or, during a race, the pause button (or Esc or P), which opens the **"Online race" menu**. That menu does not stop the race; it says "The race goes on while this menu is open." and then, for a guest, "If you quit, the computer drives your car", or for the host, "You are the host: if you quit, the race ends for everyone." It hides "Restart". Its "Quit to menu" leaves the room ([app.js:671-695](../../src/game/app.js#L671-L695), [app.js:707-714](../../src/game/app.js#L707-L714)). Closing or reloading the tab also leaves the room: a `pagehide` listener calls the same leave code ([app.js:715-716](../../src/game/app.js#L715-L716)).
 
 | What happens | Host side | Guest side |
 |---|---|---|
-| Guest leaves by any of the ways above | The link closes and the server sends `left`. In the lobby the guest is removed. During a race a medium AI drives their car to the end ([online.js:76-87](../../src/net/online.js#L76-L87), [session.js:351-354](../../src/game/session.js#L351-L354), [app.js:674](../../src/game/app.js#L674)). | Leaves the room: closes the link and sends `leave` ([app.js:656-662](../../src/game/app.js#L656-L662)) |
+| Guest leaves by any of the ways above | The link closes and the server sends `left`. In the lobby the guest is removed. During a race a medium AI drives their car to the end ([online.js:76-87](../../src/net/online.js#L76-L87), [session.js:352-355](../../src/game/session.js#L352-L355), [app.js:767](../../src/game/app.js#L767)). | Leaves the room: closes the link and sends `leave` ([app.js:749-755](../../src/game/app.js#L749-L755)) |
 | Guest crashes or loses the connection | Same as above, triggered by the link closing | |
 | Host leaves by any of the ways above | Sends `closed`, closes the links and leaves the server room, which deletes it. **The race ends for everyone**; no AI takes over the host's car. | Session stops; back to online set-up with "The host closed the room." |
 | Host crashes or loses the connection | | The link closes: "The connection to the host was lost." If the server reports the host gone first: "The host closed the room." |
@@ -385,7 +385,7 @@ The guest's controller was prepared when it joined the room ([app.js:726](../../
 | Connection fails while joining | Lobby says "*name* left." | "The connection to the host was lost." |
 | Signalling polling stops (403, 404 or 6 failures) | Status "Signalling stopped: …". Open WebRTC links keep working. | Same |
 
-Guest messages: [app.js:772-779](../../src/game/app.js#L772-L779).
+Guest messages: [app.js:865-872](../../src/game/app.js#L865-L872).
 
 - **No reconnect.** A link that stays `disconnected` for 5 s, or fails, is gone for good ([peer.js:48-54](../../src/net/peer.js#L48-L54)).
 - A car taken over by the AI still counts as a human for the "every human has finished" rule, because its kind stays `remote` ([race.js:274](../../src/sim/race.js#L274)).
@@ -420,8 +420,8 @@ History `[RUNTIME]`: both bugs below were found and fixed during the 2026-12-23 
 
 ### Trust `[CODE]`
 - Guests trust the host completely. A modified host could send any race state.
-- The map in `start` goes through the same validating loader as any map: JSON data, never executed ([app.js:442-444](../../src/game/app.js#L442-L444)).
-- Names are shown with `textContent`, not as HTML ([hud.js:20-23](../../src/ui/hud.js#L20-L23), [app.js:651](../../src/game/app.js#L651)).
+- The map in `start` goes through the same validating loader as any map: JSON data, never executed ([raceSetup.js:25-26](../../src/game/raceSetup.js#L25-L26)).
+- Names are shown with `textContent`, not as HTML ([hud.js:22-25](../../src/ui/hud.js#L22-L25), [app.js:744](../../src/game/app.js#L744)).
 - `decodeInput` clamps every value a guest sends.
 - Guests cannot signal each other: the server refuses it (403) and the guest ignores signals not from the host.
 - Anyone who can reach the server and has the room code can join while the host is in the lobby. The host has no approve or kick control. The server does not rate-limit joins or room creation.
@@ -435,7 +435,7 @@ History `[RUNTIME]`: both bugs below were found and fixed during the 2026-12-23 
 | Same LAN over HTTPS (`--host 0.0.0.0 --cert … --key …`) | Expected to work, camera included `[INFERRED]`; not tested. Each device must accept the certificate `[INFERRED]`. How to make one: [../running-and-testing.md](../running-and-testing.md). |
 | Different networks or the internet | **Not set up.** Needs a server everyone can reach (hosting needs owner approval, per the blueprint), a STUN server for NAT traversal and, on strict networks, a TURN relay. TURN logins can now be entered (section 5); none is provided. |
 
-- Every player must open the **same server address**: signalling uses relative URLs, so it goes to the server the page came from ([signaling.js:3](../../src/net/signaling.js#L3)). The online screen says so ([app.js:627](../../src/game/app.js#L627)).
+- Every player must open the **same server address**: signalling uses relative URLs, so it goes to the server the page came from ([signaling.js:3](../../src/net/signaling.js#L3)). The online screen says so ([app.js:720](../../src/game/app.js#L720)).
 - With `--host 0.0.0.0` the server is reachable from every network the computer is connected to, for example a public Wi-Fi network, including the API and `docs/` ([server.mjs:8-9](../../server/server.mjs#L8-L9)).
 
 ## 10. What has been verified
@@ -450,7 +450,7 @@ History `[RUNTIME]`: both bugs below were found and fixed during the 2026-12-23 
   - `encodeInput` and `decodeInput` round-trip and clamp hostile values, and the `autoItem` and `autoRespawn` flags survive the round trip;
   - `parseIceServers` keeps only `stun:`/`turn:` URLs and parses a TURN login, URL-decoding the password;
   - hardening: the request target `//%zz` gets 400 and the server still answers afterwards; a `text/plain` POST gets 415; a guest sending to another guest gets 403 and to the host 200; pages carry `X-Frame-Options: DENY` and `frame-ancestors 'none'`; a repeat request with the ETag gets 304.
-- Browser smoke test, online ([smoke.mjs:621-667](../../scripts/smoke.mjs#L621-L667)): host and guest in **two windows of one headless Chrome on one machine**, over 127.0.0.1, with keyboard controls and no STUN or TURN. After 3 s of throttle, the guest's car had a progress of 435 units as seen on the host in the final run ([2026-12-23-smoke.json](../evidence/2026-12-23-smoke.json), 11 of 11 smoke tests passed). Earlier runs that day gave about 540–645 ([first recorded run](../evidence/2026-12-23-smoke-first-run.json): 645). So guest inputs reached the host. Screenshots: [host](../screenshots/2026-12-23_online-host.png), [guest](../screenshots/2026-12-23_online-guest.png).
+- Browser smoke test, online ([smoke.mjs:871-919](../../scripts/smoke.mjs#L871-L919)): host and guest in **two windows of one headless Chrome on one machine**, over 127.0.0.1, with keyboard controls and no STUN or TURN. After 3 s of throttle, the guest's car had a progress of 435 units as seen on the host in the final run ([2026-12-23-smoke.json](../evidence/2026-12-23-smoke.json), 11 of 11 smoke tests passed). Earlier runs that day gave about 540–645 ([first recorded run](../evidence/2026-12-23-smoke-first-run.json): 645). So guest inputs reached the host. Screenshots: [host](../screenshots/2026-12-23_online-host.png), [guest](../screenshots/2026-12-23_online-guest.png).
 - Before measuring, the script waits for the guest's race to reach the racing phase, which on a guest happens only through a snapshot; so snapshots reached the guest. `[INFERRED]`
 - In the final run the guest's pause button opened the "Online race" menu while the race stayed in the racing phase. The test then closes the guest window and blanks the host, so quitting from that menu is not exercised.
 - Browser smoke test, split screen: see section 2.

@@ -8,6 +8,9 @@ import { buildScenery } from './scenery.js';
 import { makeCarModel, carStyleFor } from './cars.js';
 import { upTri, rayClearance } from './sceneryGeometry.js';
 import { stepSettings } from './autoQuality.js';
+import { createEffects } from './effects.js';
+import { createExtras } from './fx.js';
+import { CAR } from '../sim/car.js';
 
 const MEDIUM = { label: 'Medium', pixelRatio: 1.25, shadows: 1024, antialias: true, fogFar: 6000, treeLimit: 1500 };
 export const QUALITY = Object.freeze({
@@ -18,11 +21,30 @@ export const QUALITY = Object.freeze({
   auto: { ...MEDIUM, label: 'Auto' },
 });
 
-/** How each sky photo is matched by the fog (its horizon colour) and the sun light. */
+/**
+ * A unit vector towards the sun: the azimuth in three.js's equirectangular convention (x = cos,
+ * z = sin) and the elevation above the horizon, both in degrees.
+ */
+function sunAt(azimuth, elevation) {
+  const a = (azimuth * Math.PI) / 180;
+  const e = (elevation * Math.PI) / 180;
+  return new THREE.Vector3(Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a));
+}
+
+/**
+ * How each sky photo is matched: the fog (its horizon colour), the sun light and where it comes
+ * from, the exposure, the headlights and whether the lit windows show (plan Task 16). The sun
+ * comes from where each photo's sun is (measured: day azimuth 34.3 deg, 47.9 deg up; sunset
+ * 36.8 deg, 2.6 deg up), but the sunset one is raised to 12 deg so the shadows stay on the screen.
+ * The sunset photo is far brighter than the day one (about 5x at the horizon, measured), so its
+ * background (sky) and its light (env) are dimmed and the horizon colour is the photo's own at
+ * that dimming. Without the photo the day look is used.
+ */
 const SKY_LOOK = Object.freeze({
-  day: { horizon: 0xc3d5e4, sun: 0xfff3dd, sunIntensity: 1.8 },
-  sunset: { horizon: 0xd99a74, sun: 0xffb27a, sunIntensity: 1.4 },
+  day: { horizon: 0xc3d5e4, sky: 1, env: 1, sun: 0xfff3dd, sunIntensity: 1.8, sunDir: sunAt(34.3, 47.9), exposure: 1.05, headlights: 1.2, litWindows: false },
+  sunset: { horizon: 0xf4c292, sky: 0.2, env: 0.4, sun: 0xffb070, sunIntensity: 1.8 * 0.7, sunDir: sunAt(36.8, 12), exposure: 0.9, headlights: 3, litWindows: true },
 });
+const SUN_DIST = 1400; // how far the sun light sits from what it lights
 
 export function webglAvailable() {
   try {
@@ -60,20 +82,30 @@ export class View3D {
     // art.js's cache and is never disposed here
     this.art = art && this.quality !== 'low' && !ar ? art : null;
     this.artLoaded = !!this.art;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.q.antialias, alpha: ar, powerPreference: 'high-performance' });
+    this.look = SKY_LOOK[this.art ? this.sky : 'day'];
+    // effects (plan Task 15) above Low and outside AR (AR keeps its transparent background); with
+    // them the canvas only receives the finished picture, so its own multisampling would be wasted
+    const effectsOn = this.quality !== 'low' && !ar;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.q.antialias && !effectsOn, alpha: ar, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = this.look.exposure;
     if (this.q.shadows) {
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoftShadowMap was removed in three.js 0.18x
     }
     if (ar) this.renderer.setClearColor(0x000000, 0);
+    // renderer.info counts the whole frame (every view, the shadow map and the effects), not only the
+    // last render call: render() resets it once per frame
+    this.renderer.info.autoReset = false;
+    this.effects = effectsOn ? createEffects(this.renderer, { bloom: true, speed: this.speedFx, aa: this.quality === 'high' ? 'smaa' : 'fxaa' }) : null;
     this.scene = new THREE.Scene();
     this.cams = new Map();
     this.carMeshes = new Map();
     this.disposables = [];
     this.#build();
+    // skid marks and sparks on High only, not in mirror AR (plan Task 17)
+    this.fx = this.quality === 'high' && !ar ? createExtras(this.scene) : null;
   }
 
   #tex(canvas, repeat = true) {
@@ -88,7 +120,7 @@ export class View3D {
   #build() {
     const scene = this.scene;
     const art = this.art;
-    const look = SKY_LOOK[this.sky];
+    const look = this.look;
     const sky = new THREE.Color(0x9cc7ef);
     if (art) {
       // the sky photo lights everything (image-based lighting) and is the background
@@ -97,6 +129,8 @@ export class View3D {
       pmrem.dispose();
       scene.environment = this.envTarget.texture;
       scene.background = art.sky;
+      scene.backgroundIntensity = look.sky;
+      scene.environmentIntensity = look.env;
       scene.fog = new THREE.Fog(look.horizon, this.q.fogFar * 0.35, this.q.fogFar);
     } else if (!this.ar) {
       scene.background = sky;
@@ -105,7 +139,7 @@ export class View3D {
     // with the sky photo, the environment light dominates and the hemisphere light only fills in
     scene.add(new THREE.HemisphereLight(0xdbeaff, 0x4c6b3c, art ? 0.35 : 1.1));
     const sun = new THREE.DirectionalLight(art ? look.sun : 0xfff3dd, art ? look.sunIntensity : 2.2);
-    sun.position.set(-600, 1200, -400);
+    sun.position.copy(look.sunDir).multiplyScalar(SUN_DIST);
     sun.target.position.set(0, 0, 0);
     scene.add(sun, sun.target);
     if (this.q.shadows) {
@@ -125,6 +159,7 @@ export class View3D {
     this.bounds = b;
     // ground, roads, pavements, kerbs, buildings and trees (scenery.js)
     this.scenery = buildScenery(scene, { world: this.world, track: this.track, bounds: b }, { q: this.q, art: this.art, ar: this.ar });
+    if (look.litWindows && this.scenery.litWindows) this.scenery.litWindows.visible = true;
 
     // dashed centre lines
     const dashQuads = [];
@@ -230,7 +265,7 @@ export class View3D {
   #carMesh(car, index) {
     let m = this.carMeshes.get(car.id);
     if (m) return m;
-    m = makeCarModel(car.color, { style: carStyleFor(index), ghost: car.kind === 'ghost', detail: this.quality === 'low' ? 'low' : 'full' });
+    m = makeCarModel(car.color, { style: carStyleFor(index), ghost: car.kind === 'ghost', detail: this.quality === 'low' ? 'low' : 'full', headlights: this.look.headlights });
     m.traverse((o) => {
       if (o.isMesh) o.castShadow = !!this.q.shadows && car.kind !== 'ghost';
     });
@@ -250,6 +285,7 @@ export class View3D {
     this.step = Math.max(0, Math.floor(step));
     this.pixelScale = s.pixelScale;
     this.stepFx = { speedFx: s.speedFx, bloom: s.bloom };
+    this.effects?.setEnabled({ bloom: s.bloom, speed: this.speedFx && s.speedFx });
     if (!s.shadows && this.renderer.shadowMap.enabled) {
       this.renderer.shadowMap.enabled = false;
       this.sun.castShadow = false;
@@ -270,11 +306,14 @@ export class View3D {
     const h = this.canvas.clientHeight;
     const size = this.renderer.getSize(new THREE.Vector2());
     if (size.x !== w || size.y !== h) this.renderer.setSize(w, h, false);
+    this.effects?.setSize(w, h, dpr);
   }
 
   render(race, views, alpha = 1, dt = 1 / 60) {
+    this.renderer.info.reset();
     this.resize();
     const t = performance.now() / 1000;
+    const slides = this.fx ? [] : null; // what the skid marks need from each car
     // cars
     race.cars.forEach((c, index) => {
       const m = this.#carMesh(c, index);
@@ -283,6 +322,7 @@ export class View3D {
       const a = lerpAngle(c.pa ?? c.angle, c.angle, alpha);
       m.position.set(x, 0, y);
       m.rotation.y = a;
+      if (slides && c.kind !== 'ghost') slides.push({ id: c.id, x, y, angle: a, steer: c.steer, speed: c.speed });
       const u = m.userData;
       u.wheelSpin = (u.wheelSpin || 0) + (c.speed * dt) / 6;
       for (const w of u.wheels) w.rotation.x = -u.wheelSpin;
@@ -302,6 +342,7 @@ export class View3D {
         });
       }
     });
+    this.fx?.update(slides, dt);
     // pickups
     while (this.pickupMeshes.length < race.pickups.length) {
       const mesh = new THREE.Mesh(this.pickupGeo, this.pickupMat);
@@ -317,6 +358,10 @@ export class View3D {
 
     const r = this.renderer;
     const H = this.canvas.clientHeight;
+    if (this.effects) {
+      this.#renderEffects(race, views, alpha, dt);
+      return;
+    }
     r.setScissorTest(views.length > 1);
     for (const v of views) {
       const car = race.byId.get(v.carId) || race.cars[0];
@@ -325,7 +370,7 @@ export class View3D {
       cam.updateProjectionMatrix();
       const m = this.carMeshes.get(car.id);
       if (this.q.shadows && m) {
-        this.sun.position.set(m.position.x - 600, 1200, m.position.z - 400);
+        this.sun.position.copy(m.position).addScaledVector(this.look.sunDir, SUN_DIST);
         this.sun.target.position.copy(m.position);
         this.sun.target.updateMatrixWorld();
       }
@@ -334,6 +379,32 @@ export class View3D {
       r.setScissor(v.rect.x, yb, v.rect.w, v.rect.h);
       r.render(this.scene, cam);
     }
+  }
+
+  // The same views through the effects (plan Task 15): bloom, the speed effect for one player, AA.
+  #renderEffects(race, views, alpha, dt) {
+    const list = views.map((v) => {
+      const car = race.byId.get(v.carId) || race.cars[0];
+      const camera = this.#camera(v, car, alpha, dt);
+      camera.aspect = v.rect.w / Math.max(1, v.rect.h);
+      camera.updateProjectionMatrix();
+      const m = this.carMeshes.get(car.id);
+      const before = this.q.shadows && m ? () => {
+        this.sun.position.copy(m.position).addScaledVector(this.look.sunDir, SUN_DIST);
+        this.sun.target.position.copy(m.position);
+        this.sun.target.updateMatrixWorld();
+      } : null;
+      return { camera, rect: v.rect, before };
+    });
+    const speed = this.speedFx && this.stepFx.speedFx && views.length === 1;
+    this.effects.setEnabled({ bloom: this.stepFx.bloom, speed });
+    if (speed) {
+      // the player's car: nothing below half speed, full at top speed, 1.5 times while boosting
+      const car = race.byId.get(views[0].carId) || race.cars[0];
+      const amount = Math.max(0, (Math.abs(car.speed) / CAR.maxSpeed - 0.5) * 2) * (car.boostT > 0 ? 1.5 : 1);
+      this.effects.setSpeed(Math.min(1, amount));
+    }
+    this.effects.render(this.scene, list);
   }
 
   #camera(v, car, alpha, dt) {
@@ -397,8 +468,16 @@ export class View3D {
     return st.cam;
   }
 
+  /** A race event from the session: on High a wall hit throws sparks from that car (plan Task 17). */
+  onRaceEvent(e) {
+    if (!this.fx || e.type !== 'hit') return;
+    const m = this.carMeshes.get(e.id);
+    if (m) this.fx.sparks.burst(m.position.x, m.position.z, e.strength);
+  }
+
   dispose() {
     this.disposed = true; // ends a warmUp() in progress
+    this.fx?.dispose();
     // the art's textures stay alive in art.js's cache (a later race uploads them again)
     this.envTarget?.dispose();
     this.scenery?.dispose();
@@ -409,6 +488,7 @@ export class View3D {
       if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
     });
     for (const t of this.disposables) t.dispose();
+    this.effects?.dispose();
     this.renderer.dispose();
     // dispose() keeps the WebGL context; every race makes a new canvas, so release it explicitly
     this.renderer.forceContextLoss();

@@ -1,6 +1,6 @@
 # Design: visual overhaul (wider roads, new screens, realistic 3D)
 
-> **Status: approved by the owner on 2026-12-27** ("right go ahead, i approve"). Build plan: [2026-12-27-visual-overhaul-plan.md](2026-12-27-visual-overhaul-plan.md).
+> **Status: approved by the owner on 2026-12-27** ("right go ahead, i approve"). Build plan: [2026-12-27-visual-overhaul-plan.md](2026-12-27-visual-overhaul-plan.md). **Built 2026-12-27 to 2026-12-28.** Two of section 6's targets were missed: 45 fps at Medium with hand tracking on (Q-19), and the race start, which is +1.03 s against +1 s (KI-55). See [../running-and-testing.md §4d-4](../running-and-testing.md#4d-4-final-measurements-2026-12-28-plan-task-18).
 > Owner requests `[OWNER]`, 2026-12-27:
 > - "game is great, lets work on ui and design also widen the road a bit"
 > - "yup" (approving the outline of the screens and roads), then "also can we do something close to ashpalt"

@@ -120,9 +120,12 @@ async function main() {
     if (/swiftshader|no webgl/i.test(gpu)) throw new Error(`not the real GPU (${gpu}): retry with --headful`);
     console.log('GPU:', gpu, '·', version.product);
 
-    // hand tracking on the fake camera, as a hand player would have it during a race
+    // hand tracking on the fake camera, as a hand player would have it during a race. Its own sample
+    // is taken on the set-up screen: the menu draws a 3D scene in the 3D view (plan Task 14)
     let trackerOnly = null;
     if (TRACKER) {
+      await page.click('[data-mode=ai]');
+      await page.waitFor(`document.querySelector('#screen-setup.active')`, 10000, 'setup');
       await page.eval(`(async () => {
         const { HandTracker } = await import('/src/input/hands/handTracker.js');
         const t = new HandTracker();
@@ -139,7 +142,9 @@ async function main() {
       trackerOnly.delegate = await page.eval('window.__perfTracker.delegate');
       // a stalled tracker would make every tracker number below meaningless (KI-51)
       if (trackerFrames < 5) throw new Error(`hand tracking stalled: ${trackerFrames} frames in 5 s (${trackerOnly.delegate})`);
-      console.log('tracker only (menu):', JSON.stringify(trackerOnly));
+      console.log('tracker only (set-up screen):', JSON.stringify(trackerOnly));
+      await page.click('[data-go=menu]');
+      await page.waitFor(`document.querySelector('#screen-menu.active')`, 10000, 'menu');
     }
 
     const levels = {};

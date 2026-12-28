@@ -260,6 +260,7 @@ export class GameSession {
     for (const e of events) {
       const local = localIds.has(e.id) || localIds.has(e.a) || localIds.has(e.b) || (e.targets || []).some((t) => localIds.has(t));
       this.sound.event(e, local);
+      this.view?.onRaceEvent?.(e); // the 3D view's sparks on High (plan Task 17)
       const idx = this.players.findIndex((p) => p.carId === e.id);
       if (e.type === 'lap' && idx >= 0) this.hud.flashMessage(idx, `Lap ${e.lap}: ${e.time.toFixed(2)} s`, 1800);
       if (e.type === 'pickup' && idx >= 0) this.hud.flashMessage(idx, `Got ${e.item}! ${this.players[idx].input.itemHint || 'Press item to use'}`, 1500);

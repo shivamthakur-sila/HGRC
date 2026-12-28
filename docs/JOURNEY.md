@@ -210,22 +210,59 @@ At the time of this entry, everything was in the working tree and **not committe
 - **Auto quality (plan Task 13):** Auto now lowers the graphics while racing. If frames average over 22 ms across 3 s, it takes one step: lower resolution, speed effect off, bloom off, shadows off, then Low from the next race. It shows a short notice and keeps the step for the next races. The logic is in `src/render/autoQuality.js` with 5 new unit tests. `perf.mjs` can hold a step (`--query perfStep=N`) and records where Auto ended.
 - **Measured where Auto settles on the owner's PC** (real GPU, hand tracking on the fake camera): it ends on **Low**. With tracking on, Low (22–24 fps) is no faster than Medium at step 4 (23–34 fps): the hand tracker, not the graphics, sets the frame rate. The design says to stop in this case, so the work was paused and the owner asked (Q-20).
 - **The owner answered (D-010).** Auto now leaves out the time hand tracking spends on the main thread (two new unit tests, failed first; `npm test` 67 of 67). Measured again: Auto stays on the full photo look with tracking on (21.4 and 20.4 fps; Low gave 22–24). A first version counted only the race's own tracker and missed the separate tracker `perf.mjs` runs; every tracker now adds to one page-wide total.
-- **Local commits** (allowed by D-010), made from the phase snapshots of 2026-12-27 and checked against them file by file, never pushed, without `server/Untitled-1.py`: `ac6babe` (the 2026-12-26 work and the design and plan), `5920121` (phase 1, roads), `e3be77e` (phase 2, screens). Phase 3 (plan Tasks 8–14) is committed when Task 14 is done.
+- **Local commits** (allowed by D-010), made from the phase snapshots of 2026-12-27 and checked against them file by file, never pushed, without `server/Untitled-1.py`: `ac6babe` (the 2026-12-26 work and the design and plan), `5920121` (phase 1, roads), `e3be77e` (phase 2, screens). Phase 3 (plan Tasks 8–14) followed once Task 14's tests passed: `3f911e1`, with explicit paths, never pushed, without `server/Untitled-1.py`. These doc lines that name it came after it and go into the next commit.
 - Docs: rendering-and-audio §2.7 (Auto), player guide, architecture, running-and-testing §4c and §4d-3, KI-52, new KI-54 (Auto never steps under 4 fps), Q-20. About 200 line links into the changed files were moved to their new lines.
 - **The menu's 3D scene (plan Task 14).** In the 3D view, six AI cars race on Oval Raceway behind the menu, filmed by a camera that circles the leader. The scene stops, and frees its WebGL context, as soon as another screen opens. With reduced motion it shows one still frame. New files: `src/game/attract.js`, and `src/game/raceSetup.js` (the race-building helpers moved out of `app.js` unchanged). Two new smoke cases; one failed first.
 - **The scene first froze the menu.** Each return to the menu froze the page for 1.4–1.9 s on the owner's Intel graphics, and that broke the early-click smoke case under software rendering. The scene now compiles its shaders in the background and uploads its textures one at a time first (`View3D.warmUp`). The longest freeze per return is now 0.24–0.49 s. Races don't use this yet (KI-55).
+- **Effects (plan Task 15, phase 4).** Above Low and outside mirror AR, the 3D view now adds bloom, a speed effect and anti-aliasing (FXAA at Medium, SMAA at High). The speed effect blurs the edges and adds light streaks near top speed. It is off in split screen, on the menu, with the setting off, or with reduced motion. New file `src/render/effects.js`; two new smoke cases, both failed first; screenshots with and without the speed effect.
+  - On the real GPU, Medium with the effects still drew 60 fps without hand tracking. With tracking on it drew 31.9 and 21.6 fps in two races, the same spread as before the effects.
+  - The plan said to turn the renderer's tone mapping off while the effects run. That would have removed tone mapping altogether in this three.js version, so it stays on and is applied once, at the end.
+- **Sunset (plan Task 16).** With Sky: Sunset at Medium or High, a race now has a dusk look: a low orange sun from the bright part of the sunset photo, lit windows, brighter headlights and exposure 0.9. The menu's 3D scene always shows the day sky.
+  - With only the plan's values, the first real-GPU screenshots were washed out almost to white. Measured, the sunset photo is about 5 times brighter than the day photo near the horizon, so it is now drawn at 0.2 of its brightness and lights the scene at 0.4, and the fog takes the photo's own horizon colour at that level.
+  - The day sun now also comes from where the day photo's sun is, as the design asks. Day shadows fall the other way than before.
+  - Two new smoke cases (both failed first). Docs: rendering-and-audio §2.1b (new), §1, §2.1a, §2.5, §2.6a and §7; architecture; player guide; running-and-testing §4c. 164 doc links into the changed files were moved to their new lines.
+- **Skid marks and sparks (plan Task 17).** On High only, a car sliding hard through a corner leaves dark tyre marks that fade over 6 seconds, and a wall hit throws glowing sparks. New file: `src/render/fx.js`. The session now hands race events to the 3D view. One new smoke case (failed first); the real drive was checked on the real GPU, because High is too slow under the test's software rendering to drive in a test.
 - **The first screenshots** showed the camera hiding the leader behind the mode cards and standing against building walls. It now frames the leader low on the right and stops in front of walls (one new unit test, failed first).
 - Docs: architecture §4a (new) and the module table, rendering-and-audio §2.6a (new) and §2.10, player guide, running-and-testing §4c, KI-55. Doc links into `app.js` and `view3d.js` were moved to their new lines (160 links). The links into the moved race helpers, and the start-up links next to the change, were also corrected; some of these had already been stale.
 
 ### Evidence
 - `npm test`: 65 of 65. Browser smoke test: 27 of 27. `[RUNTIME]`
 - Performance runs: [evidence/2026-12-28-perf-auto.json](evidence/2026-12-28-perf-auto.json); details in [running-and-testing.md §4d-3](running-and-testing.md#4d-3-auto-quality-on-this-pc-2026-12-28-plan-task-13).
+- Task 17: `npm test` 68 of 68; smoke 34 of 34 (after Tasks 16 and 17). High extras on the real GPU: [skid marks](evidence/2026-12-27-3d/high-skids.png), [sparks](evidence/2026-12-27-3d/high-sparks.png). `[RUNTIME]`
+- Task 16: `npm test` 68 of 68; smoke 32 of 33 on a busy PC. The menu scene's 10 s restart wait ran out (the restart took 8.6–9.6 s alone); the wait is now 30 s, and the case passed twice alone. Sunset screenshots on the real GPU: [City Circuit](evidence/2026-12-27-3d/race-sunset-city-circuit.png), [Oval Raceway](evidence/2026-12-27-3d/race-sunset-oval-raceway.png). `[RUNTIME]`
+- Task 15: `npm test` 68 of 68; smoke 31 of 31; [evidence/2026-12-28-perf-effects.json](evidence/2026-12-28-perf-effects.json); [speed effect on](evidence/2026-12-27-3d/race-speed-on.png) and [off](evidence/2026-12-27-3d/race-speed-off.png). `[RUNTIME]`
 - Task 14: `npm test` 67 of 67 and smoke 29 of 29 before the camera changes; after them, `npm test` 68 of 68 and smoke 29 of 29. Menu screenshots on the real GPU: [menu-3d.png](evidence/2026-12-27-screens/menu-3d.png), [menu-3d-later.png](evidence/2026-12-27-screens/menu-3d-later.png). The freeze measurements are in [current/rendering-and-audio.md §2.6a](current/rendering-and-audio.md#26a-the-menus-3d-scene-plan-task-14-2026-12-28). `[RUNTIME]`
 
+### Final measurements and docs (plan Task 18)
+- **Frame rates on the real GPU**, with hand tracking on the fake camera:
+  - Low 30.5 fps (30.9 before the overhaul), Medium 28.7, High 27.5, and Auto 29.8 on the full photo look.
+  - Tracking alone: 29.8 fps (31.4 before).
+  - Without tracking, every level runs at 59.6–60 fps.
+  - `perf.mjs` now measures tracking alone on the set-up screen, because the menu has run its own 3D scene since Task 14.
+- **Time from Start to the race's first frame**, with the art already loaded by the menu: 1.87–2.15 s.
+  - Before the overhaul it was 0.83–0.93 s, measured at commit `ac6babe` in a temporary worktree that was removed afterwards.
+  - That is +1.03 s at the median, just over the design's +1 s target.
+- **Two design targets were missed:** 45 fps at Medium with tracking on (Q-19), and the start time (KI-55).
+  - The plan's graphics levers were not tried: Low draws the least and is no faster with tracking on.
+- **Doc links:** about 180 links into eight code files still pointed at old line numbers. They now point at the current lines, and each target was checked by its text. Two links into the smoke test had already been wrong at phase 1.
+- **Other docs:**
+  - The status lines of the current docs now name the code of 2026-12-28.
+  - D-009 is marked built, and P-021 replaced.
+  - KI-52, KI-55 and Q-19 have the final numbers.
+  - The realistic-graphics blueprint has a status line on what is built.
+  - The docs index lists the overhaul's design and plan.
+  - Provenance check: all 20 art files match their pins (23.6 MB in total).
+
+### Evidence (plan Task 18)
+- `npm test`: 68 of 68. `npm run smoke -- --evidence`: 34 of 34, 712 s of cases, no requests to other hosts ([evidence/2026-12-28-smoke.json](evidence/2026-12-28-smoke.json)). `npm run docs:check`: all links resolve. `[RUNTIME]`
+- Frame rates: [evidence/2026-12-28-perf-final.json](evidence/2026-12-28-perf-final.json) and [evidence/2026-12-28-perf-final-no-tracker.json](evidence/2026-12-28-perf-final-no-tracker.json).
+- Start times: [evidence/2026-12-28-start-times.json](evidence/2026-12-28-start-times.json).
+- Race screenshots at each level on the real GPU: [Low](evidence/2026-12-27-3d/race-level-low-city-circuit.png), [Medium](evidence/2026-12-27-3d/race-level-medium-city-circuit.png), [High](evidence/2026-12-27-3d/race-level-high-city-circuit.png). Screens: `docs/screenshots/2026-12-28_*.png` (smoke run) and [evidence/2026-12-27-screens/](evidence/2026-12-27-screens/menu.png). `[RUNTIME]`
+- Tables: [running-and-testing.md §4d-4](running-and-testing.md#4d-4-final-measurements-2026-12-28-plan-task-18). `[RUNTIME]`
+
 ### Not done, blocked or UNKNOWN
-- Plan Tasks 15 to 18 (effects, sunset, skid marks, final checks) are still to do.
+- The owner has not yet play-tested the new look with hand steering.
 - How fast hand tracking runs with real hands in view is **UNKNOWN**: the fake camera is the tracker's slowest path.
-- Phase 3 (plan Tasks 8–14) is not committed yet: it is committed locally once Task 14's final test run passes (D-010).
 
 ---
 
