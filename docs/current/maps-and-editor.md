@@ -32,7 +32,7 @@ maps/<id>.json ──validateMap──▶ loadMap ──▶ { graph, world, mark
 | Bundled maps | [scripts/build-maps.mjs](../../scripts/build-maps.mjs) → [maps/](../../maps/index.json) | Builds the six maps and `maps/index.json` |
 | Editor | [editor.html](../../editor.html), [src/editor/editor.js](../../src/editor/editor.js), [styles/editor.css](../../styles/editor.css) | Draw, route, check, save, export, test drive |
 
-Units: world units, 10 per metre (the OpenStreetMap import's scale, [osm.js:11](../../src/world/osm.js#L11)). `y` grows southwards. `[CODE]` The game shows lengths in km as units ÷ 10,000 ([app.js:113](../../src/game/app.js#L113)).
+Units: world units, 10 per metre (the OpenStreetMap import's scale, [osm.js:11](../../src/world/osm.js#L11)). `y` grows southwards. `[CODE]` The game shows lengths in km as units ÷ 10,000 ([app.js:153](../../src/game/app.js#L153)).
 
 ## 2. Map file format v1
 
@@ -104,7 +104,7 @@ The route between waypoints is not stored. It is computed when the track is buil
 - `decor.trees`: array of `[x, y]`.
 - Saved decor is rounded to 0.1 units, heights to whole units ([world.js:72-78](../../src/world/world.js#L72-L78)).
 - With `decor`, `loadMap` uses it as is. Without it, `loadMap` generates decor from `seed` (default 1), so the same seed gives the same scenery ([format.js:143-144](../../src/maps/format.js#L143-L144)). `[CODE]`; the round-trip test passed `[RUNTIME]` (section 10).
-- Footprints are not checked for convexity. The 3D view builds flat roofs as a fan from the centre ([view3d.js:221-232](../../src/render/view3d.js#L221-L232)), so a strongly concave footprint would get a wrong roof. `[INFERRED]` Generated footprints are rectangles.
+- Footprints are not checked for convexity. The 3D view builds flat roofs as a fan from the centre ([view3d.js:284-295](../../src/render/view3d.js#L284-L295)), so a strongly concave footprint would get a wrong roof. `[INFERRED]` Generated footprints are rectangles.
 
 ### 2.8 Limits
 `LIMITS` ([format.js:10-20](../../src/maps/format.js#L10-L20)):
@@ -142,7 +142,7 @@ The list stops at 20 messages after the graph checks and at 50 overall ([format.
 
 **Warnings** (accepted): unknown `params` keys; an OpenStreetMap source with no attribution.
 
-`loadMap` only validates. The game's "Load a map file" and the editor also build a `Track`, so they catch track errors before saving ([app.js:128-146](../../src/game/app.js#L128-L146), [editor.js:121-150](../../src/editor/editor.js#L121-L150)). `[CODE]`
+`loadMap` only validates. The game's "Load a map file" and the editor also build a `Track`, so they catch track errors before saving ([app.js:168-186](../../src/game/app.js#L168-L186), [editor.js:121-150](../../src/editor/editor.js#L121-L150)). `[CODE]`
 
 ### 2.10 Minimal example
 A 1500 × 1000 rectangle, driven clockwise on screen, 3 laps. It meets every rule above and builds a 5000-unit loop. `[CODE]`
@@ -207,16 +207,16 @@ With no `decor`, buildings and trees are generated from seed 1 when it loads.
 | Race distance | `length × laps` | finish `s` − start `s` |
 | Drawn lines | One checkered line | Start and finish lines |
 
-Source: [track.js:41-43](../../src/maps/track.js#L41-L43), [track.js:58-65](../../src/maps/track.js#L58-L65), [track.js:161-167](../../src/maps/track.js#L161-L167). The set-up screen offers 1, 2, 3, 4, 5 or 8 laps for circuits ([app.js:160-176](../../src/game/app.js#L160-L176)); the race applies the choice ([race.js:24-27](../../src/sim/race.js#L24-L27)).
+Source: [track.js:41-43](../../src/maps/track.js#L41-L43), [track.js:58-65](../../src/maps/track.js#L58-L65), [track.js:161-167](../../src/maps/track.js#L161-L167). The set-up screen offers 1, 2, 3, 4, 5 or 8 laps for circuits ([app.js:200-216](../../src/game/app.js#L200-L216)); the race applies the choice ([race.js:24-27](../../src/sim/race.js#L24-L27)).
 
-- The lap choice is saved in the settings together with `lapsFor`, the id of the map it was chosen for. It is pre-selected only on that map; every other circuit starts at its own default ([app.js:174](../../src/game/app.js#L174), [app.js:235-236](../../src/game/app.js#L235-L236)). `[CODE]` Only the last map raced keeps its choice, because `lapsFor` holds one id. `[CODE]`
+- The lap choice is saved in the settings together with `lapsFor`, the id of the map it was chosen for. It is pre-selected only on that map; every other circuit starts at its own default ([app.js:214](../../src/game/app.js#L214), [app.js:275-276](../../src/game/app.js#L275-L276)). `[CODE]` Only the last map raced keeps its choice, because `lapsFor` holds one id. `[CODE]`
 
 ### 3.5 Start grid
 `gridSlot(k)` ([track.js:140-158](../../src/maps/track.js#L140-L158)):
 - Two columns. Row `r` sits `70 + 80 r` units behind the start line; the right-hand column is 30 units further back.
 - Columns are offset `±min(0.22 × width, 30)` from the centreline.
 - On a circuit, the grid wraps onto the end of the loop and those cars start on lap −1, so their progress is negative.
-- On a sprint, slots are clamped to `s ≥ 10`. On sprints shorter than about 1430 units the start line is closer than 430 units, so the back rows clamp to the same spot and cars would start on top of each other. `[CODE]`, traced by reading. The set-up allows up to 7 AI cars with one local player, 6 with two, and 4 online ([app.js:184](../../src/game/app.js#L184)).
+- On a sprint, slots are clamped to `s ≥ 10`. On sprints shorter than about 1430 units the start line is closer than 430 units, so the back rows clamp to the same spot and cars would start on top of each other. `[CODE]`, traced by reading. The set-up allows up to 7 AI cars with one local player, 6 with two, and 4 online ([app.js:224](../../src/game/app.js#L224)).
 
 ### 3.6 Locating cars and progress
 - `locate(x, y, hint)` finds the nearest sample ([track.js:173-225](../../src/maps/track.js#L173-L225)).
@@ -272,7 +272,7 @@ The AI scales grip and braking by difficulty; see [ai.md](ai.md).
   - Generation stops after 100 rejected tries in a row.
 
 ### 4.4 Markings and traffic lights
-- Markings are drawn by the 2D view and the editor ([markings.js:40-54](../../src/world/markings.js#L40-L54)). **The 3D view doesn't draw them**; it is never given them ([session.js:61](../../src/game/session.js#L61)). Cars ignore them. `[CODE]`
+- Markings are drawn by the 2D view and the editor ([markings.js:40-54](../../src/world/markings.js#L40-L54)). **The 3D view doesn't draw them**; it is never given them ([session.js:82](../../src/game/session.js#L82)). Cars ignore them. `[CODE]`
 - `updateLights(markings, graph, seconds)` ([markings.js:109-137](../../src/world/markings.js#L109-L137)):
   - Groups each light with its nearest junction (a point with more than 2 segments).
   - Cycles the group by elapsed seconds: one light at a time is green 2 s, then yellow 1 s; the others are red.
@@ -284,7 +284,7 @@ The AI scales grip and braking by difficulty; see [ai.md](ai.md).
 - **Buildings and trees**: scenery only.
 - **Markings**: 2D view only, no effect.
 
-The build path is `loadMap` then `new Track` in `buildRace` ([app.js:402-413](../../src/game/app.js#L402-L413)). Online, the host sends the whole map object to the other players, so custom maps work online ([app.js:687](../../src/game/app.js#L687); see [multiplayer.md](multiplayer.md)).
+The build path is `loadMap` then `new Track` in `buildRace` ([raceSetup.js:24-35](../../src/game/raceSetup.js#L24-L35)). Online, the host sends the whole map object to the other players, so custom maps work online ([app.js:704](../../src/game/app.js#L704); see [multiplayer.md](multiplayer.md)).
 
 ## 5. Bundled maps
 
@@ -408,14 +408,14 @@ Provenance and licence rules for imported maps: [../provenance.md](../provenance
 | `hgrc.ghost.v1.<mapId>.<laps>` | Time-trial ghosts |
 
 - When `localStorage` refuses the write, saving throws "Browser storage is full: delete a custom map or export it to a file." The size limit depends on the browser. `[UNKNOWN]`
-- `deleteCustomMap(id)` exists but nothing calls it, so there is **no way to delete one custom map** in the UI. Settings has "delete all saved settings, ghosts and custom maps" ([app.js:802-808](../../src/game/app.js#L802-L808)). `[CODE]`
+- `deleteCustomMap(id)` exists but nothing calls it, so there is **no way to delete one custom map** in the UI. Settings has "delete all saved settings, ghosts and custom maps" ([app.js:819-825](../../src/game/app.js#L819-L825)). `[CODE]`
 - Ghosts are keyed by map id and lap count only. Editing a custom map and saving it under the same id keeps the old ghost and record. `[INFERRED]`
 
-**In the game** ([app.js:80-153](../../src/game/app.js#L80-L153)):
+**In the game** ([app.js:120-193](../../src/game/app.js#L120-L193)):
 - The map list is the bundled maps from `maps/index.json`, then custom maps marked "(my map)".
 - Custom entries show no length, because they don't carry one.
 - "Load a map file (.json)…" ([index.html:41](../../index.html#L41)) validates the file, builds a `Track`, then saves it as a custom map and selects it.
-- If the file's `id` equals a bundled map's id, the loader adds `-custom` to it, so the bundled map is never hidden or replaced ([app.js:134](../../src/game/app.js#L134)). `[CODE]` The editor does the same when saving (section 8.4). A custom map that already has the new id is replaced, as with any save. `[CODE]`
+- If the file's `id` equals a bundled map's id, the loader adds `-custom` to it, so the bundled map is never hidden or replaced ([app.js:174](../../src/game/app.js#L174)). `[CODE]` The editor does the same when saving (section 8.4). A custom map that already has the new id is replaced, as with any save. `[CODE]`
 
 ## 8. The map editor
 
@@ -480,7 +480,7 @@ When the track builds, its walls, start line and route are drawn on the map.
 
 ### 8.5 Test drive and links
 - **Test drive** saves the map, sets it as the selected map and opens `index.html#map=<id>` ([editor.js:478-490](../../src/editor/editor.js#L478-L490)).
-- The game reads `#map=<id>`. If the id exists it selects the map, clears the hash and opens the "Race against AI" set-up ([app.js:810-818](../../src/game/app.js#L810-L818)).
+- The game reads `#map=<id>`. If the id exists it selects the map, clears the hash and opens the "Race against AI" set-up ([app.js:827-835](../../src/game/app.js#L827-L835)).
 - `window.__editor` exposes the editor's whole state object for the automated smoke test ([editor.js:43](../../src/editor/editor.js#L43)).
 
 ### 8.6 Drawing

@@ -3,10 +3,6 @@ import { loadMap, parseMapText } from '../maps/format.js';
 import { Track } from '../maps/track.js';
 import { trackOutline } from '../maps/outline.js';
 import { outlineSvg } from '../ui/mapCard.js';
-import { Race } from '../sim/race.js';
-import { AIDriver } from '../ai/driver.js';
-import { NeuralDriver } from '../ai/neuralDriver.js';
-import { createRng } from '../core/rng.js';
 import { KeyboardInput, keyState } from '../input/keyboard.js';
 import { GamepadInput } from '../input/gamepad.js';
 import { TouchTiltInput, requestMotionPermission } from '../input/touch.js';
@@ -15,15 +11,14 @@ import { handChecklist } from '../input/hands/checklist.js';
 import { sharedTracker } from '../input/hands/handTracker.js';
 import { Sound } from '../audio/sound.js';
 import { GameSession } from './session.js';
+import { aiEntrants, buildRace } from './raceSetup.js';
 import { loadSettings, saveSettings, listCustomMaps, saveCustomMap, loadGhost, saveGhost, clearAll } from './storage.js';
 import { formatTime, ordinal } from '../ui/hud.js';
 import { OnlineHost, OnlineClient } from '../net/online.js';
 import { parseIceServers } from '../net/peer.js';
 
 const $ = (id) => document.getElementById(id);
-const AI_NAMES = ['Nova', 'Bolt', 'Kestrel', 'Juniper', 'Rook', 'Sable', 'Vega', 'Pico', 'Orbit', 'Dash'];
 const HUMAN_COLORS = ['#ffb020', '#3fd8ff', '#f5e663', '#ff6fd8'];
-const AI_COLORS = ['#e8402a', '#2a7de8', '#2ec27e', '#9b59b6', '#1abc9c', '#8e9aaf', '#c0392b', '#16a085'];
 const CONTROLS = [
   ['keyboard', 'Keyboard'],
   ['hands', 'Hands: two-hand wheel (camera)'],
@@ -36,6 +31,13 @@ const CONTROLS = [
   ['touch', 'Touch buttons'],
 ];
 const isHands = (c) => c === 'hands' || c.startsWith('hand-');
+
+// ?perfStep=N (0-5) forces a step of Auto quality's ladder in every 3D race, for scripts/perf.mjs only
+const PERF_STEP = (() => {
+  const v = new URLSearchParams(location.search).get('perfStep');
+  const n = v === null || v === '' ? NaN : Number(v);
+  return Number.isInteger(n) && n >= 0 && n <= 5 ? n : null;
+})();
 
 const state = {
   settings: loadSettings(),
@@ -63,6 +65,44 @@ function show(id) {
   keyState.capture = id === 'game';
   const first = document.querySelector(`#screen-${id} button, #screen-${id} a`);
   if (id !== 'game') first?.focus({ preventScroll: true });
+  if (id === 'menu') startMenuScene();
+  else stopMenuScene();
+}
+
+// ---------------- the menu's 3D scene (attract.js) ----------------
+// Six AI cars race on Oval Raceway behind the menu, in the 3D view only. Leaving the menu stops it
+// and releases its WebGL context; each start uses a fresh canvas.
+const menuScene = { token: 0, handle: null };
+
+async function startMenuScene() {
+  if (menuScene.handle) return;
+  const token = ++menuScene.token; // leaving the menu while this loads cancels it
+  const s = state.settings;
+  const entry = state.builtin?.find((m) => m.id === 'oval-raceway');
+  if (s.renderer !== '3d' || state.session?.running || !entry) return;
+  try {
+    const [view3d, attract] = await Promise.all([import('../render/view3d.js'), import('./attract.js')]);
+    if (token !== menuScene.token || !view3d.webglAvailable()) return;
+    const step = s.autoStep ?? (matchMedia('(pointer: coarse)').matches ? 5 : 0);
+    const quality = s.quality === 'auto' ? (step >= 5 ? 'low' : 'medium') : s.quality;
+    const data = await mapData(entry);
+    // the art is cached in art.js, so the first race after the menu starts without downloading it
+    const art = quality === 'low' ? null : await (await import('../render/art.js')).loadArt({ sky: s.sky === 'sunset' ? 'sunset' : 'day' });
+    if (token !== menuScene.token) return;
+    const old = $('menu-scene');
+    const canvas = old.cloneNode(false);
+    old.replaceWith(canvas);
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    menuScene.handle = attract.startAttract(canvas, { data, quality, art, still });
+  } catch (e) {
+    console.warn('The menu scene could not start', e);
+  }
+}
+
+function stopMenuScene() {
+  menuScene.token++;
+  menuScene.handle?.stop();
+  menuScene.handle = null;
 }
 
 window.__hgrcShow = show; // test hook: shows a screen without its set-up (scripts/smoke.mjs screen-fit checks)
@@ -224,6 +264,13 @@ function openSetup(mode) {
   $('opt-sky').value = s.sky || 'day';
   $('opt-speedfx').value = s.speedFx || (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : 'on');
   $('opt-ar').checked = s.ar;
+  // the photo art is optional (npm run vendor fetches it): say so here when it is missing
+  const note = $('gfx-note');
+  note.hidden = true;
+  import('../render/art.js').then((m) => m.artAvailable()).then((ok) => {
+    note.hidden = ok;
+    note.textContent = ok ? '' : 'Photo graphics files are missing: run npm run vendor. Using the simple look.';
+  }, () => {});
   for (const id of ['row-ai', 'row-diff', 'row-classic', 'row-items']) $(id).hidden = mode === 'trial';
   $('row-ar').hidden = mode === 'split';
   const rows = $('player-rows');
@@ -438,30 +485,6 @@ function randomSeed() {
   return a[0] || 1;
 }
 
-function aiEntrants(count, s) {
-  const out = [];
-  const levels = ['easy', 'medium', 'hard'];
-  for (let i = 0; i < count; i++) {
-    const level = s.difficulty === 'mixed' ? levels[i % 3] : s.difficulty;
-    out.push({ id: 'ai' + (i + 1), name: AI_NAMES[i % AI_NAMES.length], kind: 'ai', level, color: AI_COLORS[i % AI_COLORS.length] });
-  }
-  if (s.classicBrain) out.push({ id: 'nn', name: 'Classic NN', kind: 'ai', level: 'classic', color: '#08f' });
-  return out;
-}
-
-async function buildRace(data, entrants, { laps, items, seed }) {
-  const loaded = loadMap(data);
-  const track = new Track(loaded.graph, { ...loaded.trackSpec }, loaded.params);
-  const race = new Race({ track, entrants, seed, items, laps: laps || undefined });
-  const rng = createRng(seed ^ 0x5bd1e995);
-  const drivers = new Map();
-  for (const e of entrants) {
-    if (e.kind !== 'ai' || e.remoteAi) continue;
-    drivers.set(e.id, e.level === 'classic' ? new NeuralDriver(track) : new AIDriver(track, e.level, rng));
-  }
-  return { loaded, track, race, drivers };
-}
-
 async function startLocal(cfg) {
   const s = state.settings;
   const entry = state.maps.find((m) => m.id === cfg.mapId) || currentMap();
@@ -508,6 +531,7 @@ async function runSession(o) {
     ar,
     arCanvas: ar ? arHands : null,
     tracker: state.tracker,
+    perfStep: PERF_STEP,
     onNotice: notice,
     onLostHands: (lost) => {
       $('pause').hidden = !lost;
@@ -893,6 +917,7 @@ $('set-clear').addEventListener('click', () => {
 });
 
 loadMapIndex().then(() => {
+  if ($('screen-menu').classList.contains('active')) startMenuScene();
   // deep link from the editor's "Test drive": index.html#map=<id>
   const m = location.hash.match(/^#map=([a-z0-9-]+)$/);
   if (m && state.maps.some((x) => x.id === m[1])) {

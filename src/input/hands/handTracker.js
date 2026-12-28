@@ -4,6 +4,9 @@
 // block it with a Content-Security-Policy (connect-src 'self'), see docs/provenance.md.
 const BASE = new URL('../../../vendor/mediapipe/', import.meta.url);
 
+/** Main-thread time every hand tracker on this page has spent, in ms (Auto quality leaves it out). */
+export const trackingTime = { busyMs: 0 };
+
 export class HandTracker {
   constructor({ maxHands = 2 } = {}) {
     this.maxHands = maxHands;
@@ -14,7 +17,8 @@ export class HandTracker {
     this.running = false;
     this.latest = { hands: [], t: 0, frame: 0 };
     this.listeners = new Set();
-    this.stats = { fps: 0, detectMs: 0, frames: 0 };
+    // busyMs: total main-thread time spent on detection and its listeners (Auto quality leaves it out)
+    this.stats = { fps: 0, detectMs: 0, frames: 0, busyMs: 0 };
     this._fpsWindow = [];
   }
 
@@ -129,9 +133,15 @@ export class HandTracker {
         while (this._fpsWindow.length && t1 - this._fpsWindow[0] > 1000) this._fpsWindow.shift();
         this.stats.fps = this._fpsWindow.length;
         for (const fn of this.listeners) fn(this.latest, this.aspect);
+        const busy = performance.now() - t0;
+        this.stats.busyMs += busy;
+        trackingTime.busyMs += busy;
       }
-      if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(loop);
-      else requestAnimationFrame(loop);
+      // requestAnimationFrame, not the video's requestVideoFrameCallback: on this PC's Intel GPU
+      // (Chrome 159) the video callback stopped firing after the GPU path's first detection, which
+      // takes about 10 s, so tracking froze after one or two frames (KI-51, 2026-12-27). The
+      // currentTime check above skips a camera frame that was already processed.
+      requestAnimationFrame(loop);
     };
     loop();
   }

@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-27",
+  "chrome": "Chrome/159.0.8154.113",
+  "gpu": "ANGLE (Intel, Intel(R) Graphics (0x0000A7AC) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "headful": false,
+  "map": "city-circuit",
+  "ai": 5,
+  "seconds": 20,
+  "tracker": false,
+  "trackerOnly": null,
+  "levels": {
+    "medium": {
+      "fps": 59.4,
+      "p95ms": 16.9,
+      "frames": 1188,
+      "trackerFps": null,
+      "detectMs": null,
+      "view": "3d"
+    }
+  },
+  "note": "Chrome's fake camera shows no hands, so the tracker runs palm detection on every frame: its most expensive path, so this is a worst case for the tracker. fps = browser frames per second while racing; p95ms = 95th-percentile frame time; trackerFps = hand-tracking frames per second (averaged once a second)."
+}

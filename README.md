@@ -10,7 +10,7 @@ Needs [Node.js](https://nodejs.org/) 22 or newer and a recent Chrome.
 
 ```bash
 npm install
-npm run vendor    # copies three.js and MediaPipe into vendor/, downloads the hand-tracking model once
+npm run vendor    # copies three.js and MediaPipe into vendor/, downloads the hand-tracking model and the CC0 art once
 npm start         # then open http://localhost:8080/
 ```
 
@@ -32,7 +32,7 @@ How to play: [docs/player-guide.md](docs/player-guide.md).
 
 ```bash
 npm test               # unit tests (node:test), about 3 s
-npm run smoke          # end-to-end test in headless Chrome, about 5 min
+npm run smoke          # end-to-end test in headless Chrome, about 11–12 min
 npm run docs:check     # checks the links in the docs
 npm run maps           # rebuilds maps/*.json (only after changing scripts/build-maps.mjs)
 ```

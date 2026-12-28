@@ -11,6 +11,9 @@ import { SNAPSHOT_EVERY, encodeInput } from '../net/online.js';
 import { AIDriver } from '../ai/driver.js';
 import { createRng } from '../core/rng.js';
 import { createBackgroundTicker } from './ticker.js';
+import { saveSettings } from './storage.js';
+import { AutoQuality } from '../render/autoQuality.js';
+import { trackingTime } from '../input/hands/handTracker.js';
 
 const MAX_STEPS = 15;
 
@@ -32,6 +35,8 @@ export class GameSession {
    * @param o.net         OnlineHost or OnlineClient
    * @param o.ghost       ghost recording to race against (time trial)
    * @param o.record      true to record a ghost of player 1 (time trial)
+   * @param o.perfStep    Auto quality's ladder step forced by ?perfStep=N (scripts/perf.mjs only):
+   *                      applied to the 3D view and never changed or saved
    */
   constructor(o) {
     Object.assign(this, o);
@@ -58,8 +63,25 @@ export class GameSession {
     if (settings.renderer === '3d') {
       try {
         const mod = await import('../render/view3d.js');
-        if (mod.webglAvailable()) this.view = new mod.View3D(this.canvas, { world: this.loaded.world, track: this.race.track }, { quality: settings.quality, ar: !!this.ar });
-        else this.onNotice?.('WebGL is not available: using the 2D view.');
+        if (mod.webglAvailable()) {
+          // Auto: start at the step saved on this device (Medium on a desktop, Low on a touch-first
+          // device the first time) and step down while racing (autoQuality.js). Low and mirror AR
+          // keep the code-made look, so they skip the art download.
+          const forced = Number.isInteger(this.perfStep) ? this.perfStep : null;
+          this.auto = null;
+          let step = forced;
+          if (settings.quality === 'auto' && forced === null) {
+            this.auto = new AutoQuality({ step: settings.autoStep ?? (matchMedia('(pointer: coarse)').matches ? 5 : 0) });
+            step = this.auto.step;
+          }
+          const quality = settings.quality === 'auto' ? (step >= 5 ? 'low' : 'medium') : settings.quality;
+          const sky = settings.sky === 'sunset' ? 'sunset' : 'day';
+          const speedFx = settings.speedFx ? settings.speedFx === 'on' : !matchMedia('(prefers-reduced-motion: reduce)').matches;
+          let art = null;
+          if (quality !== 'low' && !this.ar) art = await (await import('../render/art.js')).loadArt({ sky });
+          this.view = new mod.View3D(this.canvas, { world: this.loaded.world, track: this.race.track }, { quality, ar: !!this.ar, art, sky, speedFx });
+          if (step !== null) this.view.applyStep(step);
+        } else this.onNotice?.('WebGL is not available: using the 2D view.');
       } catch (e) {
         console.warn('3D view failed, falling back to 2D', e);
         this.onNotice?.('The 3D view could not start: using the 2D view.');
@@ -73,6 +95,7 @@ export class GameSession {
         this.canvas = again;
       }
       this.view = new View2D(this.canvas, { world: this.loaded.world, track: this.race.track, markings: this.loaded.markings }, { rotate: settings.rotate2d });
+      this.auto = null; // Auto quality is for the 3D view only
     }
     this.mini = this.view.kind === '2d' ? this.view : new View2D(document.createElement('canvas'), { world: { envelopes: [], graph: { segments: [] }, buildings: [], trees: [] }, track: this.race.track });
     this.hud = new Hud(this.hudRoot, this.players.map((p) => ({ carId: p.carId, name: p.name, hands: p.input.kind === 'hands', preview: p.input.kind === 'hands' && settings.hands.showPreview && !this.ar })), { maxSpeed: CAR.maxSpeed });
@@ -148,7 +171,19 @@ export class GameSession {
     if (!this.running) return;
     this.raf = requestAnimationFrame((t) => this.#frame(t));
     this.frame++;
+    // the real time between frames (dt is capped at 0.25 s, so it can't tell a hitch apart)
+    const frameMs = this.lastFrameAt ? now - this.lastFrameAt : 0;
+    this.lastFrameAt = now;
     const [inputs, dt] = this.#advance(now);
+    if (this.auto) {
+      // hand tracking shares the main thread; its time is left out (D-010): lowering the graphics
+      // wouldn't make it faster
+      const busy = trackingTime.busyMs;
+      const trackerMs = this.lastTrackerBusy === undefined ? 0 : Math.max(0, busy - this.lastTrackerBusy);
+      this.lastTrackerBusy = busy;
+      const n = this.auto.sample(frameMs, this.race.phase === 'racing' && !this.paused, trackerMs);
+      if (n !== null) this.#autoStepped(n);
+    }
     if (this.role === 'client') this.#interpolateOthers(now);
     const alpha = this.role === 'client' ? 1 : Math.min(1, this.acc / DT);
     const views = this.players.map((p, i) => ({ carId: p.carId, rect: this.rects[i] }));
@@ -168,6 +203,14 @@ export class GameSession {
       this.ended = true;
       setTimeout(() => this.onEnd?.(this.race.results(), this), 2200);
     }
+  }
+
+  /** Auto quality stepped down: apply it now (steps 1-4) or from the next race (Low), save it, say so. */
+  #autoStepped(n) {
+    if (n < 5) this.view.applyStep?.(n);
+    this.settings.autoStep = n;
+    saveSettings(this.settings);
+    this.onNotice?.(n < 5 ? 'Graphics lowered for smoother play' : 'Graphics will use Low from the next race');
   }
 
   #step(inputs) {

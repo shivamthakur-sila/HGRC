@@ -1,0 +1,167 @@
+{
+  "date": "2026-12-27",
+  "task": "visual overhaul plan Task 10, Step 5 (performance gate)",
+  "gpu": "ANGLE (Intel, Intel(R) Graphics (0x0000A7AC) Direct3D11 vs_5_0 ps_5_0, D3D11), headless Chrome/159",
+  "map": "city-circuit",
+  "ai": 5,
+  "seconds": 20,
+  "level": "medium",
+  "baseline": "docs/evidence/2026-12-27-perf-baseline.json (code-made look, morning: 30.1 fps, tracker ~30)",
+  "runs": [
+    {
+      "order": 1,
+      "what": "art, Medium",
+      "tracker": true,
+      "menuPageFps": 29.6,
+      "menuTrackerFps": 30.8,
+      "fps": 25,
+      "p95ms": 66.6,
+      "trackerFps": 25.2,
+      "art": null
+    },
+    {
+      "order": 2,
+      "what": "art, Medium, no tracking",
+      "tracker": false,
+      "menuPageFps": null,
+      "menuTrackerFps": null,
+      "fps": 59.4,
+      "p95ms": 16.9,
+      "trackerFps": null,
+      "art": null
+    },
+    {
+      "order": 3,
+      "what": "code-made look (art blocked)",
+      "tracker": true,
+      "menuPageFps": 43.5,
+      "menuTrackerFps": 44.8,
+      "fps": 45.9,
+      "p95ms": 33.4,
+      "trackerFps": 44.9,
+      "art": false
+    },
+    {
+      "order": 4,
+      "what": "art, Medium with shadows off and pixel ratio 0.94 (Auto step 4)",
+      "tracker": true,
+      "menuPageFps": 43.9,
+      "menuTrackerFps": 44.6,
+      "fps": 45,
+      "p95ms": 33.4,
+      "trackerFps": 44.1,
+      "art": true
+    },
+    {
+      "order": 5,
+      "what": "art",
+      "tracker": true,
+      "menuPageFps": 45.1,
+      "menuTrackerFps": 45.3,
+      "fps": 44.2,
+      "p95ms": 33.4,
+      "trackerFps": 44.1,
+      "art": true
+    },
+    {
+      "order": 6,
+      "what": "code-made look",
+      "tracker": true,
+      "menuPageFps": 43.9,
+      "menuTrackerFps": 44.3,
+      "fps": 43.4,
+      "p95ms": 33.4,
+      "trackerFps": 41.9,
+      "art": false
+    },
+    {
+      "order": 7,
+      "what": "art",
+      "tracker": true,
+      "menuPageFps": 40.1,
+      "menuTrackerFps": 39,
+      "fps": 26.6,
+      "p95ms": 50.2,
+      "trackerFps": 26,
+      "art": true
+    },
+    {
+      "order": 8,
+      "what": "code-made look",
+      "tracker": true,
+      "menuPageFps": 50.6,
+      "menuTrackerFps": 52.4,
+      "fps": 42.4,
+      "p95ms": 33.4,
+      "trackerFps": 41.5,
+      "art": false
+    },
+    {
+      "order": 9,
+      "what": "art",
+      "tracker": true,
+      "menuPageFps": 46.2,
+      "menuTrackerFps": 46.5,
+      "fps": 47.7,
+      "p95ms": 33.4,
+      "trackerFps": 46.9,
+      "art": true
+    },
+    {
+      "order": 10,
+      "what": "code-made look",
+      "tracker": true,
+      "menuPageFps": 40.9,
+      "menuTrackerFps": 42.6,
+      "fps": 40.1,
+      "p95ms": 33.4,
+      "trackerFps": 39.7,
+      "art": false
+    },
+    {
+      "order": 11,
+      "what": "art",
+      "tracker": true,
+      "menuPageFps": 46.4,
+      "menuTrackerFps": 46.8,
+      "fps": 35.5,
+      "p95ms": 50,
+      "trackerFps": 35.1,
+      "art": true
+    },
+    {
+      "order": 12,
+      "what": "art, step 4",
+      "tracker": true,
+      "menuPageFps": 51.2,
+      "menuTrackerFps": 48.6,
+      "fps": 41,
+      "p95ms": 34.2,
+      "trackerFps": 40.6,
+      "art": true
+    },
+    {
+      "order": 13,
+      "what": "art, step 4",
+      "tracker": true,
+      "menuPageFps": 37.5,
+      "menuTrackerFps": 41.2,
+      "fps": 46.6,
+      "p95ms": 33.4,
+      "trackerFps": 45.3,
+      "art": true
+    },
+    {
+      "order": 14,
+      "what": "code-made look",
+      "tracker": true,
+      "menuPageFps": 28.5,
+      "menuTrackerFps": 31.6,
+      "fps": 19.4,
+      "p95ms": 66.9,
+      "trackerFps": 19.3,
+      "art": false
+    }
+  ],
+  "note": "Runs were taken one after another over about 25 minutes on the owner's PC while other programs ran. The machine's own load moved results a lot: menu-only tracking (menuPageFps) ranged 28.5-51.2 fps. Compare runs next to each other, not single numbers. Runs 1-4 are also saved as separate files (2026-12-27-perf-prototype*.json). art = whether the race used the photo art; null in runs 1-2, taken before perf.mjs recorded it (the art files were present and verified, and the same build loads them in the smoke test)."
+}

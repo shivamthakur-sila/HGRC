@@ -1,14 +1,20 @@
 // Copies the browser builds of HGRC's two runtime libraries into vendor/ and downloads the
 // MediaPipe hand-landmarker model, so the game can be served as static files and played offline.
+// Since D-009 it also copies the three.js add-ons the 3D effects use (with their bare 'three'
+// import rewritten, because the page's CSP blocks import maps) and fetches the pinned CC0 art
+// (sky photos and textures from Poly Haven) into vendor/assets/. The art is optional: a failed
+// file is a warning, the manifest is then not written, and the game uses its code-made look.
+// HGRC_SKIP_ART=1 skips the art.
 //
 //   npm install          # fetches three + @mediapipe/tasks-vision into node_modules
 //   npm run vendor       # this script
 //
 // vendor/ is generated (see .gitignore); re-run after upgrading either package.
-import { mkdirSync, copyFileSync, existsSync, readFileSync, writeFileSync, statSync } from 'node:fs';
+import { mkdirSync, copyFileSync, existsSync, readFileSync, writeFileSync, statSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ADDONS, addonClosure, rewriteThreeImport, ART, MANIFEST } from './vendorLib.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const nm = join(root, 'node_modules');
@@ -41,6 +47,17 @@ for (const [from, to] of copies) {
   console.log(`copied ${to} (${statSync(dst).size} bytes)`);
 }
 
+// three.js add-ons: vendor/three/addons/<path>, importing vendor/three/three.module.js relatively
+const jsm = join(nm, 'three/examples/jsm');
+const addonFiles = addonClosure((rel) => readFileSync(join(jsm, rel), 'utf8'), ADDONS);
+for (const rel of addonFiles) {
+  const threeRel = '../'.repeat(rel.split('/').length) + 'three.module.js';
+  const dst = join(out, 'three/addons', rel);
+  mkdirSync(dirname(dst), { recursive: true });
+  writeFileSync(dst, rewriteThreeImport(readFileSync(join(jsm, rel), 'utf8'), threeRel));
+}
+console.log(`addons: ${addonFiles.length} files`);
+
 const versions = {
   three: JSON.parse(readFileSync(join(nm, 'three/package.json'), 'utf8')).version,
   '@mediapipe/tasks-vision': JSON.parse(readFileSync(join(nm, '@mediapipe/tasks-vision/package.json'), 'utf8')).version,
@@ -68,5 +85,40 @@ if (existsSync(modelPath) && sha256(readFileSync(modelPath)) === MODEL_SHA256) {
   writeFileSync(modelPath, buf);
   console.log(`model saved (${buf.length} bytes, sha256 ${got})`);
 }
-writeFileSync(join(out, 'VERSIONS.json'), JSON.stringify({ ...versions, modelSha256: MODEL_SHA256 }, null, 2) + '\n');
+// CC0 art (D-009): each file pinned by SHA-256; kept if already present and verified
+const assets = join(out, 'assets');
+const manifestPath = join(assets, 'manifest.json');
+let artOk = 0;
+if (process.env.HGRC_SKIP_ART === '1') console.log('art skipped (HGRC_SKIP_ART=1)');
+else {
+  mkdirSync(assets, { recursive: true });
+  for (const a of ART) {
+    const p = join(assets, a.file);
+    try {
+      if (existsSync(p) && sha256(readFileSync(p)) === a.sha256) {
+        console.log(`art ${a.file} verified (already present)`);
+        artOk++;
+        continue;
+      }
+      const res = await fetch(a.url);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const buf = Buffer.from(await res.arrayBuffer());
+      const got = sha256(buf);
+      if (got !== a.sha256) throw new Error(`checksum mismatch (got ${got})`);
+      writeFileSync(p, buf);
+      console.log(`art ${a.file} verified (downloaded, ${buf.length} bytes)`);
+      artOk++;
+    } catch (e) {
+      console.warn(`warning: art ${a.file} failed: ${e.message}`);
+    }
+  }
+}
+if (artOk === ART.length) {
+  writeFileSync(manifestPath, JSON.stringify(MANIFEST, null, 2) + '\n');
+  console.log('manifest written');
+} else {
+  rmSync(manifestPath, { force: true }); // without every file, the game keeps its code-made look
+  if (process.env.HGRC_SKIP_ART !== '1') console.warn(`warning: ${ART.length - artOk} art file(s) missing: manifest not written; the 3D view uses its code-made look`);
+}
+writeFileSync(join(out, 'VERSIONS.json'), JSON.stringify({ ...versions, modelSha256: MODEL_SHA256, addons: addonFiles.length, art: artOk === ART.length ? ART.length : 0 }, null, 2) + '\n');
 console.log('vendor/ ready');

@@ -1,33 +1,65 @@
-// three.js renderer: chase camera, lit 3D scene with procedural textures (no external art),
-// quality levels and split-screen viewports. World (x, y) maps to three.js (x, 0, y);
-// a car's heading angle is its rotation about the Y axis.
+// three.js renderer: chase camera, lit 3D scene, quality levels and split-screen viewports.
+// World (x, y) maps to three.js (x, 0, y); a car's heading angle is its rotation about the Y axis.
+// With the CC0 art from art.js (D-009) and quality above Low, the sky photo lights the scene and
+// the road is photo asphalt; without it, everything is code-made (procedural textures).
+// The view only reads the race: it never writes to race state.
 import * as THREE from '../../vendor/three/three.module.js';
-import { createRng } from '../core/rng.js';
-import { CAR } from '../sim/car.js';
+import { buildScenery } from './scenery.js';
+import { makeCarModel, carStyleFor } from './cars.js';
+import { upTri, rayClearance } from './sceneryGeometry.js';
+import { stepSettings } from './autoQuality.js';
 
+const MEDIUM = { label: 'Medium', pixelRatio: 1.25, shadows: 1024, antialias: true, fogFar: 6000, treeLimit: 1500 };
 export const QUALITY = Object.freeze({
   low: { label: 'Low', pixelRatio: 0.75, shadows: 0, antialias: false, fogFar: 3500, treeLimit: 250 },
-  medium: { label: 'Medium', pixelRatio: 1.25, shadows: 1024, antialias: true, fogFar: 6000, treeLimit: 1500 },
+  medium: MEDIUM,
   high: { label: 'High', pixelRatio: 2, shadows: 2048, antialias: true, fogFar: 9000, treeLimit: 5000 },
+  // Auto starts as Medium; the session lowers it step by step with applyStep (autoQuality.js)
+  auto: { ...MEDIUM, label: 'Auto' },
+});
+
+/** How each sky photo is matched by the fog (its horizon colour) and the sun light. */
+const SKY_LOOK = Object.freeze({
+  day: { horizon: 0xc3d5e4, sun: 0xfff3dd, sunIntensity: 1.8 },
+  sunset: { horizon: 0xd99a74, sun: 0xffb27a, sunIntensity: 1.4 },
 });
 
 export function webglAvailable() {
   try {
     const c = document.createElement('canvas');
-    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+    const gl = c.getContext('webgl2') || c.getContext('webgl');
+    // release the probe's context at once: browsers keep about 16 alive, and the menu probes often
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return !!gl;
   } catch {
     return false;
   }
 }
 
 export class View3D {
-  constructor(canvas, { world, track }, { quality = 'medium', ar = false } = {}) {
+  /**
+   * @param o.art      the loaded art from art.js, or null for the code-made look
+   * @param o.sky      'day' | 'sunset' (which sky photo the art holds)
+   * @param o.speedFx  speed effects on (used by the effects, plan Task 15)
+   */
+  constructor(canvas, { world, track }, { quality = 'medium', ar = false, art = null, sky = 'day', speedFx = true } = {}) {
     this.kind = '3d';
     this.canvas = canvas;
     this.world = world;
     this.track = track;
-    this.q = QUALITY[quality] || QUALITY.medium;
+    this.quality = QUALITY[quality] ? quality : 'medium';
+    this.q = QUALITY[this.quality];
     this.ar = ar;
+    this.sky = sky === 'sunset' ? 'sunset' : 'day';
+    this.speedFx = speedFx;
+    // Auto quality's ladder step (applyStep): 0 = everything the level has
+    this.step = 0;
+    this.pixelScale = 1;
+    this.stepFx = { speedFx: true, bloom: true }; // read by the effects (plan Task 15)
+    // photo art only above Low, and never in mirror AR (transparent, no sky): the art belongs to
+    // art.js's cache and is never disposed here
+    this.art = art && this.quality !== 'low' && !ar ? art : null;
+    this.artLoaded = !!this.art;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.q.antialias, alpha: ar, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -55,13 +87,24 @@ export class View3D {
 
   #build() {
     const scene = this.scene;
+    const art = this.art;
+    const look = SKY_LOOK[this.sky];
     const sky = new THREE.Color(0x9cc7ef);
-    if (!this.ar) {
+    if (art) {
+      // the sky photo lights everything (image-based lighting) and is the background
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.envTarget = pmrem.fromEquirectangular(art.sky);
+      pmrem.dispose();
+      scene.environment = this.envTarget.texture;
+      scene.background = art.sky;
+      scene.fog = new THREE.Fog(look.horizon, this.q.fogFar * 0.35, this.q.fogFar);
+    } else if (!this.ar) {
       scene.background = sky;
       scene.fog = new THREE.Fog(sky, this.q.fogFar * 0.35, this.q.fogFar);
     }
-    scene.add(new THREE.HemisphereLight(0xdbeaff, 0x4c6b3c, 1.1));
-    const sun = new THREE.DirectionalLight(0xfff3dd, 2.2);
+    // with the sky photo, the environment light dominates and the hemisphere light only fills in
+    scene.add(new THREE.HemisphereLight(0xdbeaff, 0x4c6b3c, art ? 0.35 : 1.1));
+    const sun = new THREE.DirectionalLight(art ? look.sun : 0xfff3dd, art ? look.sunIntensity : 2.2);
     sun.position.set(-600, 1200, -400);
     sun.target.position.set(0, 0, 0);
     scene.add(sun, sun.target);
@@ -80,26 +123,8 @@ export class View3D {
 
     const b = this.#worldBounds();
     this.bounds = b;
-    // ground
-    if (!this.ar) {
-      const size = Math.max(b.maxX - b.minX, b.maxY - b.minY) + 12000;
-      const groundGeo = new THREE.PlaneGeometry(size, size);
-      groundGeo.rotateX(-Math.PI / 2);
-      const grassTex = this.#tex(noiseTexture(256, [58, 118, 62], 26, 11));
-      grassTex.repeat.set(size / 600, size / 600);
-      const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 }));
-      ground.position.set((b.minX + b.maxX) / 2, 0, (b.minY + b.maxY) / 2);
-      ground.receiveShadow = !!this.q.shadows;
-      scene.add(ground);
-    }
-
-    // roads: every road piece is a convex "stadium" polygon -> triangle fan, world-space UVs
-    const asphalt = this.#tex(noiseTexture(256, [92, 94, 98], 18, 7));
-    const roadGeo = fanGeometry(this.world.envelopes.map((e) => e.poly.points), 0.6, 300);
-    const roadMat = new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-    const roads = new THREE.Mesh(roadGeo, roadMat);
-    roads.receiveShadow = !!this.q.shadows;
-    scene.add(roads);
+    // ground, roads, pavements, kerbs, buildings and trees (scenery.js)
+    this.scenery = buildScenery(scene, { world: this.world, track: this.track, bounds: b }, { q: this.q, art: this.art, ar: this.ar });
 
     // dashed centre lines
     const dashQuads = [];
@@ -152,11 +177,6 @@ export class View3D {
       if (!this.ar) scene.add(gantry(p, w));
     }
 
-    if (!this.ar) {
-      this.#buildings();
-      this.#trees();
-    }
-
     // pickups
     this.pickupGeo = new THREE.BoxGeometry(20, 20, 20);
     this.pickupMat = new THREE.MeshStandardMaterial({ color: 0x3fd8ff, emissive: 0x0a5f80, transparent: true, opacity: 0.85, roughness: 0.2 });
@@ -178,103 +198,39 @@ export class View3D {
     return { minX, minY, maxX, maxY };
   }
 
-  #buildings() {
-    if (!this.world.buildings.length) return;
-    const rng = createRng(7);
-    const facade = this.#tex(facadeTexture());
-    const pos = [];
-    const uv = [];
-    const col = [];
-    const roofPolys = [];
-    const palette = [
-      [0.93, 0.9, 0.84],
-      [0.82, 0.84, 0.88],
-      [0.9, 0.8, 0.7],
-      [0.75, 0.78, 0.8],
-      [0.95, 0.93, 0.9],
-      [0.86, 0.74, 0.66],
-    ];
-    for (const bl of this.world.buildings) {
-      const pts = bl.base.points;
-      const h = bl.height * 0.9;
-      const c = rng.pick(palette);
-      for (let i = 0; i < pts.length; i++) {
-        const a = pts[i];
-        const b = pts[(i + 1) % pts.length];
-        const len = Math.hypot(b.x - a.x, b.y - a.y);
-        const u = len / 64;
-        const v = h / 48;
-        pos.push(a.x, 0, a.y, b.x, 0, b.y, b.x, h, b.y, a.x, 0, a.y, b.x, h, b.y, a.x, h, a.y);
-        uv.push(0, 0, u, 0, u, v, 0, 0, u, v, 0, v);
-        for (let k = 0; k < 6; k++) col.push(...c);
-      }
-      roofPolys.push({ pts, h });
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.computeVertexNormals();
-    const walls = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: facade, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
-    walls.castShadow = walls.receiveShadow = !!this.q.shadows;
-    this.scene.add(walls);
-    // roofs: flat caps plus a low parapet colour
-    const rpos = [];
-    for (const { pts, h } of roofPolys) {
-      const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
-      const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
-      for (let i = 0; i < pts.length; i++) {
-        const a = pts[i];
-        const b = pts[(i + 1) % pts.length];
-        const tri = upTri(cx, cy, a.x, a.y, b.x, b.y);
-        for (let k = 0; k < 6; k += 2) rpos.push(tri[k], h, tri[k + 1]);
-      }
-    }
-    const rg = new THREE.BufferGeometry();
-    rg.setAttribute('position', new THREE.Float32BufferAttribute(rpos, 3));
-    rg.computeVertexNormals();
-    const roofs = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: 0x6d6a66, roughness: 0.95, side: THREE.DoubleSide }));
-    roofs.castShadow = !!this.q.shadows;
-    this.scene.add(roofs);
-  }
-
-  #trees() {
-    const trees = this.world.trees.slice(0, this.q.treeLimit);
-    if (!trees.length) return;
-    const rng = createRng(3);
-    const trunkGeo = new THREE.CylinderGeometry(4, 6, 40, 6);
-    trunkGeo.translate(0, 20, 0);
-    const crownGeo = new THREE.IcosahedronGeometry(1, 1);
-    const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 1 }), trees.length);
-    const crowns = new THREE.InstancedMesh(crownGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }), trees.length);
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const s = new THREE.Vector3();
-    const p = new THREE.Vector3();
-    const color = new THREE.Color();
-    trees.forEach((t, i) => {
-      const k = 0.8 + rng.next() * 0.5;
-      p.set(t.center.x, 0, t.center.y);
-      s.set(k, k, k);
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng.next() * Math.PI * 2);
-      m.compose(p, q, s);
-      trunks.setMatrixAt(i, m);
-      const r = (t.size / 2) * 0.75 * k;
-      p.set(t.center.x, 40 * k + r * 0.8, t.center.y);
-      s.set(r, r * (1.1 + rng.next() * 0.4), r);
-      m.compose(p, q, s);
-      crowns.setMatrixAt(i, m);
-      color.setHSL(0.27 + rng.next() * 0.08, 0.45 + rng.next() * 0.2, 0.25 + rng.next() * 0.12);
-      crowns.setColorAt(i, color);
+  /**
+   * Compile every material before the first frame without freezing the page. Where the browser
+   * compiles shaders in the background (KHR_parallel_shader_compile), this waits for that; otherwise
+   * it returns at once and the first frame compiles them. The first frame on the owner's Intel
+   * graphics took 1-2.7 s before this (plan Task 14). Ends early, without error, after dispose().
+   * @param race   the race to be drawn (its cars get their models now)
+   * @param view   the first view, { carId, orbit? }
+   */
+  async warmUp(race, view) {
+    race.cars.forEach((c, index) => this.#carMesh(c, index));
+    const car = race.byId.get(view.carId) || race.cars[0];
+    this.renderer.compile(this.scene, this.#camera(view, car, 1, 0));
+    // the photo textures, one per task (25-65 ms each at Medium) instead of ~0.8 s in the first frame
+    const textures = new Set();
+    this.scene.traverse((o) => {
+      for (const m of [].concat(o.material || [])) for (const t of Object.values(m)) if (t?.isTexture && !t.isRenderTargetTexture) textures.add(t);
     });
-    trunks.castShadow = crowns.castShadow = !!this.q.shadows;
-    this.scene.add(trunks, crowns);
+    for (const t of textures) {
+      if (this.disposed) return;
+      this.renderer.initTexture(t);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    if (this.disposed || !this.renderer.getContext().getExtension('KHR_parallel_shader_compile')) return;
+    const programs = this.renderer.info.programs || [];
+    const end = performance.now() + 10000;
+    while (!this.disposed && performance.now() < end && !programs.every((p) => p.isReady())) await new Promise((r) => setTimeout(r, 16));
   }
 
-  #carMesh(car) {
+  /** The car's model, made on first sight; `index` is its place in race.cars (it picks the style). */
+  #carMesh(car, index) {
     let m = this.carMeshes.get(car.id);
     if (m) return m;
-    m = makeCarModel(car.color, car.kind === 'ghost');
+    m = makeCarModel(car.color, { style: carStyleFor(index), ghost: car.kind === 'ghost', detail: this.quality === 'low' ? 'low' : 'full' });
     m.traverse((o) => {
       if (o.isMesh) o.castShadow = !!this.q.shadows && car.kind !== 'ghost';
     });
@@ -283,8 +239,32 @@ export class View3D {
     return m;
   }
 
+  /**
+   * One step of Auto quality's ladder (autoQuality.js). Steps 1-4 apply at once: a lower resolution,
+   * then speed effect and bloom off (the effects read stepFx), then shadows off. Step 5 (Low) swaps
+   * every material, so it is not applied here: the session saves it for the next race.
+   */
+  applyStep(step) {
+    const s = stepSettings(step);
+    if (s.low) return;
+    this.step = Math.max(0, Math.floor(step));
+    this.pixelScale = s.pixelScale;
+    this.stepFx = { speedFx: s.speedFx, bloom: s.bloom };
+    if (!s.shadows && this.renderer.shadowMap.enabled) {
+      this.renderer.shadowMap.enabled = false;
+      this.sun.castShadow = false;
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+      // every lit material was compiled with shadows: make three.js rebuild them without
+      this.scene.traverse((o) => {
+        if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true;
+      });
+    }
+    this.resize();
+  }
+
   resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, this.q.pixelRatio);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.q.pixelRatio) * this.pixelScale;
     this.renderer.setPixelRatio(dpr);
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
@@ -296,8 +276,8 @@ export class View3D {
     this.resize();
     const t = performance.now() / 1000;
     // cars
-    for (const c of race.cars) {
-      const m = this.#carMesh(c);
+    race.cars.forEach((c, index) => {
+      const m = this.#carMesh(c, index);
       const x = lerp(c.px ?? c.x, c.x, alpha);
       const y = lerp(c.py ?? c.y, c.y, alpha);
       const a = lerpAngle(c.pa ?? c.angle, c.angle, alpha);
@@ -321,7 +301,7 @@ export class View3D {
           }
         });
       }
-    }
+    });
     // pickups
     while (this.pickupMeshes.length < race.pickups.length) {
       const mesh = new THREE.Mesh(this.pickupGeo, this.pickupMat);
@@ -357,13 +337,15 @@ export class View3D {
   }
 
   #camera(v, car, alpha, dt) {
-    let st = this.cams.get(v.carId);
+    const key = v.orbit ? 'orbit' : v.carId;
+    let st = this.cams.get(key);
     if (!st) {
       st = { cam: new THREE.PerspectiveCamera(62, 16 / 9, 2, 20000), pos: null, look: new THREE.Vector3() };
-      this.cams.set(v.carId, st);
+      this.cams.set(key, st);
     }
     const x = lerp(car.px ?? car.x, car.x, alpha);
     const y = lerp(car.py ?? car.y, car.y, alpha);
+    if (v.orbit) return this.#orbit(st, car, x, y, dt, v.focus);
     const a = lerpAngle(car.pa ?? car.angle, car.angle, alpha);
     const fx = -Math.sin(a);
     const fz = -Math.cos(a);
@@ -384,7 +366,44 @@ export class View3D {
     return st.cam;
   }
 
+  // The menu scene's camera: circles the car at radius 260 and height 90, looking at it. When the
+  // leader changes (or a new race puts the car back on the grid) the centre glides to the new car.
+  // A building wall between the car and the camera (now, or a moment ahead on the circle) pulls the
+  // camera in front of it, quickly in and slowly back out. focus {x, y} (0-1) places the car on screen.
+  #orbit(st, car, x, y, dt, focus) {
+    const at = new THREE.Vector3(x, 14, y);
+    if (!st.pos) {
+      st.pos = new THREE.Vector3();
+      st.off = new THREE.Vector3();
+    } else if (st.carId !== car.id || st.target.distanceTo(at) > 400) {
+      st.off.copy(st.look).sub(at); // keep the centre where it was, then let the offset fade
+    }
+    st.carId = car.id;
+    st.target = at;
+    st.off.multiplyScalar(Math.exp(-dt * 2.5));
+    st.look.copy(at).add(st.off);
+    const angle = (performance.now() / 1000) * 0.12;
+    this.footprints ??= (this.world?.buildings || []).map((b) => b.base);
+    const clear = (a) => rayClearance(st.look.x, st.look.z, Math.cos(a), Math.sin(a), ORBIT_R, this.footprints);
+    const c = Math.min(clear(angle), clear(angle + 0.25));
+    const want = c >= ORBIT_R ? ORBIT_R : Math.max(110, c - 40);
+    if (st.radius === undefined) st.radius = want;
+    else st.radius += (want - st.radius) * (1 - Math.exp(-dt * (want < st.radius ? 8 : 1.5)));
+    st.pos.set(st.look.x + Math.cos(angle) * st.radius, 90, st.look.z + Math.sin(angle) * st.radius);
+    st.cam.position.copy(st.pos);
+    st.cam.lookAt(st.look);
+    st.cam.fov = 55;
+    st.cam.setViewOffset(1, 1, 0.5 - (focus?.x ?? 0.5), 0.5 - (focus?.y ?? 0.5), 1, 1);
+    return st.cam;
+  }
+
   dispose() {
+    this.disposed = true; // ends a warmUp() in progress
+    // the art's textures stay alive in art.js's cache (a later race uploads them again)
+    this.envTarget?.dispose();
+    this.scenery?.dispose();
+    this.scene.background = null;
+    this.scene.environment = null;
     this.scene.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
       if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
@@ -397,92 +416,12 @@ export class View3D {
 }
 
 const lerp = (a, b, t) => a + (b - a) * t;
+const ORBIT_R = 260; // the menu scene's orbit radius
 function lerpAngle(a, b, t) {
   let d = b - a;
   while (d > Math.PI) d -= Math.PI * 2;
   while (d < -Math.PI) d += Math.PI * 2;
   return a + d * t;
-}
-
-function noiseTexture(size, [r, g, b], amp, seed) {
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const ctx = c.getContext('2d');
-  const img = ctx.createImageData(size, size);
-  const rng = createRng(seed);
-  for (let i = 0; i < size * size; i++) {
-    const n = (rng.next() - 0.5) * amp;
-    img.data[i * 4] = clamp255(r + n);
-    img.data[i * 4 + 1] = clamp255(g + n);
-    img.data[i * 4 + 2] = clamp255(b + n);
-    img.data[i * 4 + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-  // a few larger soft patches
-  for (let k = 0; k < 40; k++) {
-    ctx.fillStyle = `rgba(${rng.next() < 0.5 ? '0,0,0' : '255,255,255'},0.035)`;
-    ctx.beginPath();
-    ctx.arc(rng.next() * size, rng.next() * size, 8 + rng.next() * 30, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  return c;
-}
-const clamp255 = (v) => (v < 0 ? 0 : v > 255 ? 255 : v | 0);
-
-function facadeTexture() {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, 128, 128);
-  const rng = createRng(5);
-  // 2 x 2 windows per tile (each tile is 64 x 48 world units)
-  for (let i = 0; i < 2; i++) {
-    for (let j = 0; j < 2; j++) {
-      const lit = rng.next() < 0.25;
-      ctx.fillStyle = lit ? '#f3dc9a' : '#4d5d6e';
-      ctx.fillRect(i * 64 + 14, j * 64 + 14, 36, 34);
-      ctx.fillStyle = 'rgba(255,255,255,0.25)';
-      ctx.fillRect(i * 64 + 14, j * 64 + 14, 36, 6);
-      ctx.fillStyle = '#c9c4bb';
-      ctx.fillRect(i * 64 + 10, j * 64 + 48, 44, 5);
-    }
-  }
-  return c;
-}
-
-/** Orders a ground triangle (x, z pairs) so that its face normal points up (+Y). */
-function upTri(ax, az, bx, bz, cx, cz) {
-  // (b - a) x (c - a), y component = dz1 * dx2 - dx1 * dz2
-  const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
-  return ny >= 0 ? [ax, az, bx, bz, cx, cz] : [ax, az, cx, cz, bx, bz];
-}
-
-/** Triangle fans of convex polygons on the ground (y = height) with world-space UVs. */
-function fanGeometry(polys, height, uvScale) {
-  const pos = [];
-  const uv = [];
-  for (const pts of polys) {
-    const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
-    const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[i];
-      const b = pts[(i + 1) % pts.length];
-      const tri = upTri(cx, cy, a.x, a.y, b.x, b.y);
-      for (let k = 0; k < 6; k += 2) {
-        pos.push(tri[k], height, tri[k + 1]);
-        uv.push(tri[k] / uvScale, tri[k + 1] / uvScale);
-      }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  const n = new Float32Array(pos.length);
-  for (let i = 1; i < n.length; i += 3) n[i] = 1;
-  g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
-  return g;
 }
 
 function quadAlong(x1, y1, x2, y2, halfW) {
@@ -543,57 +482,3 @@ function gantry(p, w) {
   return g;
 }
 
-/** Procedural low-poly car: body, cabin, wheels, lights; front faces -Z. */
-export function makeCarModel(color, ghost = false) {
-  const g = new THREE.Group();
-  const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.4 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x1b1f26, roughness: 0.3, metalness: 0.2 });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x24313f, roughness: 0.1, metalness: 0.6 });
-  const W = CAR.width;
-  const L = CAR.length;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(W, 9, L), paint);
-  body.position.y = 9;
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(W - 2, 5, 12), paint);
-  nose.position.set(0, 13, -L / 2 + 8);
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(W - 5, 9, L * 0.42), glass);
-  cabin.position.set(0, 18, 3);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(W - 7, 2, L * 0.34), paint);
-  roof.position.set(0, 23, 4);
-  const spoiler = new THREE.Mesh(new THREE.BoxGeometry(W, 2, 5), dark);
-  spoiler.position.set(0, 18, L / 2 - 3);
-  g.add(body, nose, cabin, roof, spoiler);
-  const wheelGeo = new THREE.CylinderGeometry(6, 6, 5, 14);
-  wheelGeo.rotateZ(Math.PI / 2);
-  const wheels = [];
-  const front = [];
-  for (const [x, z] of [[-W / 2, -L / 2 + 11], [W / 2, -L / 2 + 11], [-W / 2, L / 2 - 11], [W / 2, L / 2 - 11]]) {
-    const pivot = new THREE.Group();
-    pivot.position.set(x, 6, z);
-    const wheel = new THREE.Mesh(wheelGeo, dark);
-    pivot.add(wheel);
-    g.add(pivot);
-    wheels.push(wheel);
-    if (z < 0) front.push(pivot);
-  }
-  const head = new THREE.MeshStandardMaterial({ color: 0xfff6d0, emissive: 0xfff2c0, emissiveIntensity: 1.2 });
-  const tail = new THREE.MeshStandardMaterial({ color: 0x550000, emissive: 0xff1a1a, emissiveIntensity: 0.6 });
-  for (const x of [-W / 2 + 5, W / 2 - 5]) {
-    const h = new THREE.Mesh(new THREE.BoxGeometry(6, 3, 1), head);
-    h.position.set(x, 11, -L / 2 - 0.5);
-    const t = new THREE.Mesh(new THREE.BoxGeometry(7, 3, 1), tail);
-    t.position.set(x, 11, L / 2 + 0.5);
-    g.add(h, t);
-  }
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(4, 22, 10), new THREE.MeshBasicMaterial({ color: 0xffa030, transparent: true, opacity: 0.85 }));
-  flame.rotation.x = -Math.PI / 2;
-  flame.position.set(0, 9, L / 2 + 12);
-  flame.visible = false;
-  const shield = new THREE.Mesh(new THREE.SphereGeometry(36, 20, 14), new THREE.MeshBasicMaterial({ color: 0x7cc8ff, transparent: true, opacity: 0.22, depthWrite: false }));
-  shield.position.y = 12;
-  shield.scale.set(0.9, 0.6, 1.1);
-  shield.visible = false;
-  g.add(flame, shield);
-  g.userData = { wheels, front, flame, shield, brake: { material: tail }, fade: 1 };
-  if (ghost) g.userData.fade = 0;
-  return g;
-}

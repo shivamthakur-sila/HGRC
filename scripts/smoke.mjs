@@ -8,9 +8,10 @@
 // Uses Chrome's fake camera (a test pattern, no real hands), so it checks that hand tracking
 // loads and runs, not how well it tracks real hands.
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync, existsSync, rmSync, copyFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, rmSync, copyFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CDP, Page, findChrome, sleep } from './cdp.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, '.smoke');
@@ -20,154 +21,6 @@ const DATE = new Date().toLocaleDateString('sv-SE');
 const PORT = 8765;
 const CDP_PORT = 9455;
 const BASE = `http://127.0.0.1:${PORT}`;
-
-function findChrome() {
-  const candidates = [
-    process.env.CHROME,
-    'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser',
-  ].filter(Boolean);
-  return candidates.find((p) => existsSync(p));
-}
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-class CDP {
-  constructor(ws) {
-    this.ws = ws;
-    this.id = 0;
-    this.pending = new Map();
-    this.listeners = new Set();
-    ws.addEventListener('message', (e) => {
-      const msg = JSON.parse(e.data);
-      if (msg.id && this.pending.has(msg.id)) {
-        const { resolve, reject } = this.pending.get(msg.id);
-        this.pending.delete(msg.id);
-        if (msg.error) reject(new Error(msg.error.message));
-        else resolve(msg.result);
-      } else for (const l of this.listeners) l(msg);
-    });
-  }
-  static async connect(url) {
-    const ws = new WebSocket(url);
-    await new Promise((res, rej) => {
-      ws.addEventListener('open', res, { once: true });
-      ws.addEventListener('error', rej, { once: true });
-    });
-    return new CDP(ws);
-  }
-  send(method, params = {}, sessionId) {
-    const id = ++this.id;
-    this.ws.send(JSON.stringify({ id, method, params, sessionId }));
-    return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
-      setTimeout(() => {
-        if (this.pending.has(id)) {
-          this.pending.delete(id);
-          reject(new Error(`CDP timeout: ${method}`));
-        }
-      }, 60000);
-    });
-  }
-}
-
-class Page {
-  constructor(cdp, sessionId, name) {
-    this.cdp = cdp;
-    this.sid = sessionId;
-    this.name = name;
-    this.console = [];
-    this.exceptions = [];
-    this.requests = [];
-    this.blocked = [];
-    this.loaded = false;
-    cdp.listeners.add((m) => {
-      if (m.sessionId !== this.sid) return;
-      if (m.method === 'Runtime.consoleAPICalled') this.console.push({ type: m.params.type, text: m.params.args.map((a) => a.value ?? a.description ?? '').join(' ') });
-      if (m.method === 'Runtime.exceptionThrown') this.exceptions.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
-      if (m.method === 'Log.entryAdded') this.console.push({ type: 'log:' + m.params.entry.level, text: m.params.entry.text });
-      if (m.method === 'Network.requestWillBeSent') this.requests.push(m.params.request.url.slice(0, 160));
-      if (m.method === 'Network.loadingFailed' && m.params.blockedReason) this.blocked.push({ reason: m.params.blockedReason, id: m.params.requestId });
-      if (m.method === 'Page.loadEventFired') this.loaded = true;
-      if (m.method === 'Page.javascriptDialogOpening') {
-        this.dialogs = (this.dialogs || 0) + 1;
-        this.send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {});
-      }
-    });
-  }
-  static async open(cdp, name) {
-    // own window per page, so that every page stays visible and keeps animating
-    const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank', newWindow: true });
-    const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
-    const p = new Page(cdp, sessionId, name);
-    p.targetId = targetId;
-    for (const d of ['Runtime', 'Page', 'Log', 'Network']) await p.send(d + '.enable');
-    await p.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
-    return p;
-  }
-  send(method, params) {
-    return this.cdp.send(method, params, this.sid);
-  }
-  async close() {
-    await this.cdp.send('Target.closeTarget', { targetId: this.targetId }).catch(() => {});
-  }
-  async goto(url) {
-    this.loaded = false;
-    await this.send('Page.navigate', { url });
-    const t = Date.now();
-    while (!this.loaded && Date.now() - t < 30000) await sleep(100);
-    if (!this.loaded) throw new Error(`${this.name}: load timeout for ${url}`);
-  }
-  async eval(expression) {
-    const r = await this.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails) throw new Error(`${this.name}: eval failed: ${r.exceptionDetails.exception?.description || r.exceptionDetails.text}`);
-    return r.result.value;
-  }
-  async waitFor(expression, timeout = 20000, label = expression) {
-    const t = Date.now();
-    let last;
-    while (Date.now() - t < timeout) {
-      try {
-        last = await this.eval(expression);
-        if (last) return last;
-      } catch (e) {
-        last = e.message;
-      }
-      await sleep(150);
-    }
-    throw new Error(`${this.name}: timed out waiting for ${label} (last: ${JSON.stringify(last)})`);
-  }
-  async key(code, type) {
-    const keys = {
-      ArrowUp: [38, 'ArrowUp'], ArrowDown: [40, 'ArrowDown'], ArrowLeft: [37, 'ArrowLeft'], ArrowRight: [39, 'ArrowRight'], Escape: [27, 'Escape'],
-      KeyW: [87, 'w'], KeyA: [65, 'a'], KeyS: [83, 's'], KeyD: [68, 'd'], KeyR: [82, 'r'], Space: [32, ' ', ' '], Enter: [13, 'Enter', '\r'], Tab: [9, 'Tab'],
-    };
-    const [vk, key, text] = keys[code];
-    // like a real keyboard, Space and Enter also produce text (that is what activates a focused button)
-    await this.send('Input.dispatchKeyEvent', { type, code, key, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, ...(type === 'keyDown' && text ? { text } : {}) });
-  }
-  async shot(file) {
-    const { data } = await this.send('Page.captureScreenshot', { format: 'png' });
-    writeFileSync(join(OUT, file), Buffer.from(data, 'base64'));
-    return file;
-  }
-  async mouse(x, y, button = 'left') {
-    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
-      await this.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : button, buttons: type === 'mousePressed' ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1 });
-    }
-    await sleep(60);
-  }
-  async click(sel) {
-    await this.eval(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) throw new Error('no element ${sel}'); el.click(); return true; })()`);
-  }
-  async set(sel, value) {
-    await this.eval(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
-  }
-}
 
 const results = [];
 async function test(name, fn) {
@@ -226,7 +79,7 @@ async function main() {
   const version = await cdp.send('Browser.getVersion');
   const pages = [];
   const open = async (name) => {
-    const p = await Page.open(cdp, name);
+    const p = await Page.open(cdp, name, { outDir: OUT });
     pages.push(p);
     return p;
   };
@@ -333,14 +186,56 @@ async function main() {
       }
     });
 
-    const startRace = async (p, { renderer, ai = '3', map = 'oval-raceway', control = 'keyboard', mode = 'ai' }) => {
+    // plan Task 14: the menu's 3D scene (an AI race behind the menu); Review Focus #2 (WebGL contexts)
+    await test('menu: 3D scene runs on the menu and stops when leaving it', async () => {
+      await page.goto(BASE + '/');
+      await page.waitFor('window.__hgrcAttract && window.__hgrcAttract.frames > 5', 30000, 'menu scene frames');
+      await page.click('[data-mode=ai]');
+      await sleep(300);
+      const a = await page.eval('window.__hgrcAttract.frames');
+      await sleep(1000);
+      const b = await page.eval('window.__hgrcAttract.frames');
+      expect(a === b && !(await page.eval('window.__hgrcAttract.running')), 'scene kept drawing after leaving the menu', { a, b });
+      await page.click('[data-go=menu]');
+      await page.waitFor('window.__hgrcAttract.running && window.__hgrcAttract.frames > ' + b, 10000, 'scene restarts');
+      return { a, b };
+    });
+
+    await test('menu: 20 round trips to set-up leak no WebGL contexts', async () => {
+      const before = page.console.length;
+      const ex0 = page.exceptions.length;
+      for (let i = 0; i < 20; i++) {
+        await page.click('[data-mode=ai]');
+        await sleep(150);
+        await page.click('[data-go=menu]');
+        await sleep(250);
+      }
+      const warn = page.console.slice(before).filter((c) => /too many active webgl contexts|context lost/i.test(c.text));
+      const ex = page.exceptions.slice(ex0);
+      expect(!warn.length && !ex.length, 'WebGL contexts', { warn, ex });
+      return { warnings: warn.length };
+    });
+
+    // Races default to Low (the code-made look, no photo art): under SwiftShader a race with the
+    // photo art draws 1-2 frames a second, so the cases about controls, flows and layout use Low;
+    // the art itself is covered by the default-quality 3D case and the '3D:' cases below.
+    const startRace = async (p, { renderer, ai = '3', map = 'oval-raceway', control = 'keyboard', mode = 'ai', quality = 'low' }) => {
       await p.click(`[data-mode=${mode}]`);
       await p.waitFor(`document.querySelector('#screen-setup.active') && document.querySelectorAll('.map-item').length`, 10000, 'setup');
       await p.click(`.map-item[data-id="${map}"]`);
       await p.set('#opt-renderer', renderer);
       if (mode !== 'trial') await p.set('#opt-ai', ai);
       await p.set('#ctl-0', control);
+      await p.set('#opt-quality', quality);
       await p.click('#btn-start');
+    };
+    // 3D races: under SwiftShader a Medium race with the photo art draws a frame every 2-3 s, and the countdown
+    // moves at most 0.25 s per frame, so GO can take about 50 s; the wait is generous on purpose.
+    const GO_3D_MS = 90000;
+    const racing = () => page.waitFor(`window.__hgrc.session && window.__hgrc.session.race.phase === 'racing'`, GO_3D_MS, 'GO');
+    const quit = async () => {
+      await page.click('#btn-pause');
+      await page.click('#btn-quit');
     };
 
     await test('race vs AI in the 2D view: keyboard drives the car', async () => {
@@ -380,15 +275,111 @@ async function main() {
 
     await test('race in the 3D view (WebGL via SwiftShader)', async () => {
       await page.click('#btn-menu');
-      await startRace(page, { renderer: '3d', ai: '5', map: 'city-circuit' });
-      await page.waitFor(`window.__hgrc.session && window.__hgrc.session.race.phase === 'racing'`, 20000, 'GO');
+      await startRace(page, { renderer: '3d', ai: '5', map: 'city-circuit', quality: 'auto' }); // the default path, with the photo art
+      await page.waitFor(`window.__hgrc.session && window.__hgrc.session.race.phase === 'racing'`, GO_3D_MS, 'GO');
       await page.key('ArrowUp', 'keyDown');
       await sleep(3500);
       const st = await page.eval(`(() => { const s = window.__hgrc.session; const me = s.race.byId.get('P1'); return { view: s.view.kind, progress: Math.round(me.progress), drawCalls: s.view.renderer ? s.view.renderer.info.render.calls : null, triangles: s.view.renderer ? s.view.renderer.info.render.triangles : null }; })()`);
       shots.push(await page.shot('race-3d-city.png'));
       await page.key('ArrowUp', 'keyUp');
       if (st.view !== '3d') throw new Error('3D view did not start: ' + JSON.stringify(st));
-      return st;
+      // plan Task 13: Auto quality runs this race. Under SwiftShader every frame takes over 250 ms,
+      // which Auto ignores as a hitch, so it doesn't step here; perf.mjs checks the steps on the real GPU.
+      await sleep(6500); // 10 s of racing in all
+      const auto = await page.eval(`(() => { const s = window.__hgrc.session; return { auto: !!s.auto, autoStep: s.auto ? s.auto.step : null, viewStep: s.view.step, saved: window.__hgrc.settings.autoStep, frames: s.frame }; })()`);
+      expect(auto.auto && Number.isInteger(auto.viewStep) && auto.viewStep === auto.autoStep && auto.viewStep === (auto.saved ?? 0), 'Auto quality runs the race', auto);
+      return { ...st, auto };
+    });
+
+    // ---- 3D art (2026-12-27, visual overhaul plan Task 10) ----
+    const freshMenu = async () => {
+      await page.goto(`${BASE}/index.html`);
+      await page.waitFor(`window.__hgrc && window.__hgrc.maps.length > 0`, 15000, 'map list');
+    };
+    const medium3d = async () => {
+      await startRace(page, { renderer: '3d', ai: '5', map: 'city-circuit', quality: 'medium' });
+      await racing();
+    };
+    const viewState = () => page.eval(`({ art: window.__hgrc.session.view.artLoaded, env: !!window.__hgrc.session.view.scene.environment, kind: window.__hgrc.session.view.kind })`);
+
+    await test('3D: Medium race loads the art from this server only and uses it', async () => {
+      await page.click('#btn-pause');
+      await page.click('#btn-quit');
+      await freshMenu();
+      const r0 = page.requests.length;
+      const e0 = page.exceptions.length;
+      await medium3d();
+      const r = await viewState();
+      const reqs = page.requests.slice(r0);
+      const art = reqs.filter((u) => u.includes('/vendor/assets/'));
+      const foreign = reqs.filter((u) => !(u.startsWith(BASE) || u.startsWith('data:') || u.startsWith('blob:')));
+      await page.key('ArrowUp', 'keyDown');
+      await sleep(2500);
+      shots.push(await page.shot('race-3d-art.png'));
+      await page.key('ArrowUp', 'keyUp');
+      await quit();
+      const ex = page.exceptions.slice(e0);
+      expect(r.art === true && r.env && art.length >= 14 && !foreign.length && !ex.length, 'art', { r, art: art.length, foreign, ex });
+      return { ...r, artRequests: art.length };
+    });
+
+    await test('3D: with every art file blocked the race uses the code-made look, no errors', async () => {
+      await page.send('Network.setBlockedURLs', { urls: ['*vendor/assets/*'] });
+      try {
+        await freshMenu();
+        const e0 = page.exceptions.length;
+        const c0 = page.console.length;
+        await page.click('[data-mode=ai]');
+        await page.waitFor(`document.querySelector('#screen-setup.active')`, 10000, 'setup');
+        const note = await page.waitFor(`(() => { const n = document.getElementById('gfx-note'); return !n.hidden && n.textContent; })()`, 10000, 'graphics note');
+        await page.click('[data-go=menu]');
+        await medium3d();
+        const r = await viewState();
+        const warned = page.console.slice(c0).some((m) => /HGRC art missing/.test(m.text));
+        await quit();
+        const ex = page.exceptions.slice(e0);
+        expect(r.art === false && !r.env && r.kind === '3d' && warned && !ex.length, 'fallback', { r, warned, ex, note });
+        return { ...r, note };
+      } finally {
+        await page.send('Network.setBlockedURLs', { urls: [] });
+      }
+    });
+
+    await test('3D: with one art file blocked the race falls back as a whole', async () => {
+      await page.send('Network.setBlockedURLs', { urls: ['*asphalt-nor_gl*'] });
+      try {
+        await freshMenu();
+        const e0 = page.exceptions.length;
+        await medium3d();
+        const r = await viewState();
+        await quit();
+        const ex = page.exceptions.slice(e0);
+        expect(r.art === false && !r.env && r.kind === '3d' && !ex.length, 'partial fallback', { r, ex });
+        return r;
+      } finally {
+        await page.send('Network.setBlockedURLs', { urls: [] });
+      }
+    });
+
+    // plan Task 12: original cars; g.children[0] is the body mesh
+    await test('3D: every car style builds at the physics size with the renderer contract', async () => {
+      const r = await page.eval(`(async () => {
+        const THREE = await import('/vendor/three/three.module.js'); const m = await import('/src/render/cars.js');
+        return m.CAR_STYLES.flatMap((style) => ['full', 'low'].map((detail) => { const g = m.makeCarModel('#e8402a', { style, detail }); const b = new THREE.Box3().setFromObject(g.children[0]); const s = b.getSize(new THREE.Vector3()); const u = g.userData;
+          return { style, detail, l: +s.z.toFixed(1), w: +s.x.toFixed(1), ok: u.wheels.length === 4 && u.front.length === 2 && !!u.flame && !!u.shield && !!u.brake.material }; }));
+      })()`);
+      expect(r.every((c) => c.ok && Math.abs(c.l - 50) <= 5 && Math.abs(c.w - 30) <= 3), 'car styles', r);
+      return r;
+    });
+
+    await test('3D: rendering does not change the race state', async () => {
+      await freshMenu();
+      await medium3d(); // left running: the next case quits it
+      await sleep(1500);
+      // a small viewport: 30 full-size frames would queue over 60 s of SwiftShader work and stall the page
+      const same = await page.eval(`(() => { const s = window.__hgrc.session; s.pause(true); const a = JSON.stringify(s.race.snapshot()); for (let i = 0; i < 30; i++) s.view.render(s.race, s.players.map((p) => ({ carId: p.carId, rect: { x: 0, y: 0, w: 128, h: 72 } })), 1, 1 / 60); const b = JSON.stringify(s.race.snapshot()); s.pause(false); return a === b; })()`);
+      expect(same, 'renderer wrote to the race', {});
+      return { same };
     });
 
     await test('hand tracking loads under the CSP and runs on the fake camera', async () => {
@@ -455,6 +446,7 @@ async function main() {
       await page.waitFor(`document.querySelector('#screen-setup.active')`, 5000);
       await page.click('.map-item[data-id="serpentine"]');
       await page.set('#opt-renderer', '3d');
+      await page.set('#opt-quality', 'low'); // see startRace
       await page.set('#ctl-0', 'keyboard');
       await page.set('#ctl-1', 'keyboard');
       await page.click('#btn-start');
@@ -480,11 +472,6 @@ async function main() {
     // landmarks); the fake camera has no hands.
     const car = (id = 'P1') => page.eval(`(() => { const c = window.__hgrc.session.race.byId.get('${id}'); return { steer: +c.steer.toFixed(2), speed: Math.round(c.speed), item: c.item, shield: (c.shieldT || 0) > 0, ghost: +c.ghostT.toFixed(2) }; })()`);
     const giveItem = (id = 'P1') => page.eval(`(() => { const c = window.__hgrc.session.race.byId.get('${id}'); c.item = 'shield'; c.shieldT = 0; return true; })()`);
-    const racing = () => page.waitFor(`window.__hgrc.session && window.__hgrc.session.race.phase === 'racing'`, 20000, 'GO');
-    const quit = async () => {
-      await page.click('#btn-pause');
-      await page.click('#btn-quit');
-    };
     /** Holds `press()` for `ms`, reads the car, then `release()`s. */
     const during = async (press, release, ms = 700, id = 'P1') => {
       await press();
@@ -825,6 +812,7 @@ async function main() {
       await ed.click('#ed-drive');
       await ed.waitFor(`location.pathname.endsWith('index.html') && document.querySelector('#screen-setup.active') && document.querySelector('.map-item[aria-checked=true]')?.dataset.id`, 15000, 'game set-up with the new map');
       await ed.set('#opt-renderer', '3d');
+      await ed.set('#opt-quality', 'low'); // see startRace
       await ed.set('#opt-ai', '3');
       await ed.set('#ctl-0', 'keyboard');
       await ed.click('#btn-start');

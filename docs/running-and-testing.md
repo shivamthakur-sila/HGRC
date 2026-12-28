@@ -10,7 +10,7 @@ Needs Node 22 or newer. From the repository root:
 
 ```bash
 npm install        # two devDependencies: three, @mediapipe/tasks-vision
-npm run vendor     # copies them into vendor/ and downloads the hand model (checks its SHA-256)
+npm run vendor     # copies them into vendor/, downloads the hand model and the CC0 art (checks every SHA-256)
 npm start          # http://localhost:8080/
 ```
 
@@ -23,7 +23,7 @@ npm start          # http://localhost:8080/
 | http://localhost:8080/classic/ | The classic pages (section 6) |
 
 Notes:
-- `vendor/` is not committed (`.gitignore`). After a fresh clone, run `npm run vendor` once; it downloads the 7.8 MB hand model from Google's storage the first time (see [provenance.md](provenance.md#3c-third-party-libraries-and-model-new-app)). Nothing is fetched while playing.
+- `vendor/` is not committed (`.gitignore`). After a fresh clone, run `npm run vendor` once; it downloads the 7.8 MB hand model from Google's storage the first time (see [provenance.md](provenance.md#3c-third-party-libraries-and-model-new-app)). Since 2026-12-27 (D-009) it also copies 15 three.js add-on files and fetches 20 CC0 art files (two sky photos and 18 texture maps, about 23.6 MB) from Poly Haven into `vendor/assets/`, each checked against its SHA-256 ([provenance.md §3d](provenance.md#3d-art-files-cc0-d-009-visual-overhaul)). Files already present and correct are not fetched again. If an art file fails, the script warns, writes no `manifest.json` and still finishes; the 3D view then keeps its code-made look. `HGRC_SKIP_ART=1 npm run vendor` skips the art. `[RUNTIME]` 2026-12-27: all 20 verified and the manifest written; with one file removed and the network to Poly Haven blocked, one warning, no manifest, exit 0. Nothing is fetched while playing.
 - `maps/*.json` are committed build output. Run `npm run maps` only after changing [scripts/build-maps.mjs](../scripts/build-maps.mjs).
 - **The camera needs a secure context.** `localhost` counts as secure, so hand steering works on the computer that runs the server.
 - Server options: `--port 8080`, `--host 127.0.0.1` (default: only this computer can connect), `--cert` and `--key` for HTTPS. Pass them after `--`, for example `npm start -- --port 9000`.
@@ -56,8 +56,9 @@ What was checked:
 | Command | What it does | Time |
 |---|---|---|
 | `npm test` | Unit tests with `node:test`: geometry and graphs, map format and tracks, car physics and races, AI, hand steering with synthetic hand landmarks, the server and the online input encoding. No browser. | about 2–3 s |
-| `npm run smoke` | Starts the server on 127.0.0.1:8765 and a headless Chrome (fake camera, port 9455), then plays through the app (list in section 4). Results and screenshots go to `.smoke/` (git-ignored). Needs Chrome; set `CHROME=/path/to/chrome` if it isn't found. `ONLY=editor npm run smoke` runs matching tests only; tests that use the main page also need the menu test, for example `ONLY=menu,controls`. | about 5 min |
-| `npm run smoke -- --evidence` | The same, and also copies the report to `docs/evidence/<date>-smoke.json` and the screenshots to `docs/screenshots/<date>_*.png` (local date) | about 5 min |
+| `npm run smoke` | Starts the server on 127.0.0.1:8765 and a headless Chrome (fake camera, port 9455), then plays through the app (list in section 4). Results and screenshots go to `.smoke/` (git-ignored). Needs Chrome; set `CHROME=/path/to/chrome` if it isn't found. `ONLY=editor npm run smoke` runs matching tests only; tests that use the main page also need the menu test, for example `ONLY=menu,controls`. | about 11–12 min |
+| `npm run smoke -- --evidence` | The same, and also copies the report to `docs/evidence/<date>-smoke.json` and the screenshots to `docs/screenshots/<date>_*.png` (local date) | about 11–12 min |
+| `npm run perf -- --levels low,medium,high --map city-circuit --ai 5 --seconds 20 --out <file>` | Frame-rate measurement on this computer's **real GPU** (section 4d). Starts the server on port 8766 and Chrome **without** software WebGL (port 9456), runs hand tracking on the fake camera, then races at each quality level and samples the frame times. Fails if Chrome only has the software renderer (add `--headful` for a visible window) or if hand tracking stalls. `--no-tracker` measures the graphics alone; `--no-art` blocks the photo art (the code-made look); `--query perfStep=4` adds a query string to the game page. Each level records whether the photo art was used (`art`). | about 2 min |
 | `npm run docs:check` | Checks every relative link in `README.md` and `docs/`: the file exists, `#heading` anchors exist, `#L10-L20` line ranges fit in the file | under 1 s |
 
 The smoke test uses Chrome's fake camera, a moving test pattern. It shows that hand tracking **loads and runs** under the page's security policy, not that it tracks real hands.
@@ -156,6 +157,128 @@ Work follows [blueprint/2026-12-27-visual-overhaul-plan.md](blueprint/2026-12-27
 - The screen-fit case now passes for **all six screens** at 1280×720 (Settings went from 76 px too tall to 0, with two columns). It also saves pictures of Settings and Help, and opens Settings through its real button so the fields are filled. `[RUNTIME]`
 - Full smoke run: **22 of 22 passed**. `[RUNTIME]`
 - Screenshots: [results with podium](evidence/2026-12-27-screens/results.png), [settings](evidence/2026-12-27-screens/settings.png), [help](evidence/2026-12-27-screens/help.png), [pause](evidence/2026-12-27-screens/pause.png).
+
+**Add-ons and art (plan Task 9):**
+- New unit tests in `tests/vendor.test.mjs` (5): failed first (module not found), then passed. One check from the plan failed against three.js itself: its add-ons carry doc comments like "@three_import import { X } from 'three/addons/…'"; the test now ignores comments. `npm test`: 56 of 56. `[RUNTIME]`
+- `npm run vendor`: "addons: 15 files", 20 "art … verified" lines, "manifest written"; no add-on keeps a bare 'three' import. The failure path was tried with one file removed and Poly Haven blocked: one warning, no manifest, exit 0. Files and checksums: [provenance.md §3d](provenance.md#3d-art-files-cc0-d-009-visual-overhaul). `[RUNTIME]`
+
+**Photo art: loader, sky lighting and road (plan Task 10):**
+- Four new smoke cases: a Medium race loads the art from this server only and uses it; with every art file blocked, and with only the asphalt normal map blocked, the race uses the code-made look with a warning and no errors (and the set-up screen shows the missing-files note); drawing 30 frames while paused leaves the race state unchanged. The first three failed before the change (`artLoaded` undefined, no note) and the fourth passed, which confirmed the test itself. After the change all four passed. `[RUNTIME]`
+- Under SwiftShader the first frame with the photo art takes 5–7 s, and frames come at 1–2 a second with or without the art. A Medium 3D race reached GO about 19 s after Start (about 10 s with the art blocked), so the smoke test now waits up to 45 s for GO in 3D races. That is the software renderer's cost, not a player's: on the real GPU see 4d. `[RUNTIME]`
+- The first full run after the change: 16 passed, 10 failed. The art cases had saved Medium as the quality, so every later 3D race (hand check, split screen) also drew the photo art at 1–2 frames a second, missed its 20 s wait for GO and was left running; from the gamepad case on, Chrome stopped answering ("CDP timeout"). The cases about controls, flows and layout now race at **Low** (the code-made look, no art). The art is covered by the default-quality 3D case (Auto) and the four art cases. Split screen, the hand check and the editor test drive with the photo art are therefore not covered by the smoke test. `[RUNTIME]`
+- Full smoke run after that: **26 of 26 passed**, in about 7½ minutes (the 3D cases with the photo art take 17–90 s each under SwiftShader). `[RUNTIME]`
+- Screenshot: [Medium race with the photo sky and road](evidence/2026-12-27-screens/race-3d-art.png).
+
+**Scenery: grass, pavements, kerbs, buildings, trees (plan Task 11):**
+- New unit tests in `tests/render.test.mjs` (4): failed first (module not found), then passed. The plan's kerb test checked the side against the sign of `curv`, which the track stores unsigned, so it could never catch a kerb on the wrong side; the test now checks the inside geometrically and adds Figure Eight (corners in both directions, one across the start). Its first short-corner case passed for the wrong reason (its points were on one line, so nothing turned); it now uses a real arc, with a longer arc as a control. `npm test`: 60 of 60. `[RUNTIME]`
+- Screenshots on the real GPU (headless Chrome, 1280×720, a scratch script that places the car mid-bend): City Circuit at Medium shows plaster and brick buildings, sky-blue glass, pavements with a lighter kerb edge and a corner kerb; the Oval at Medium shows the kerb on the inside of the bend; at Low both look as before. First looks showed brown grass (the grass photo is mostly soil) and black windows (dark mirror glass); both were changed and shot again. No console errors or exceptions. `[RUNTIME]`
+  - [City Circuit, Medium](evidence/2026-12-27-3d/city-circuit-medium.png), [City Circuit corner, Medium](evidence/2026-12-27-3d/city-circuit-medium-at44.png), [Oval bend, Medium](evidence/2026-12-27-3d/oval-raceway-medium-at130.png), [City Circuit, Low](evidence/2026-12-27-3d/city-circuit-low.png), [Oval bend, Low](evidence/2026-12-27-3d/oval-raceway-low-at130.png).
+  - In the smoke test's "race in the 3D view" case (City Circuit, default quality, same view), triangles per frame went from 124,896 to 234,092 (mostly window panes) and draw calls from 182 to 192. Low on the real GPU: about 46,000 triangles. The frame-rate effect is measured with Auto (plan Task 13). `[RUNTIME]`
+- Full smoke run: **26 of 26 passed** (about 8½ minutes). `[RUNTIME]`
+- Not right yet: the cone-shaped trees look pale under the sky light. Left for the sunset and final-look tasks (16, 18).
+
+**Original cars (plan Task 12):**
+- New smoke case "3D: every car style builds at the physics size with the renderer contract": it failed first (`/src/render/cars.js` not found), then passed. Every style at both detail levels measures 49.5–50.3 long and 30 wide (the physics car is 50 × 30), with four wheels, two steerable front pivots, the flame, the shield and the brake-light material. `[RUNTIME]`
+- Close-ups on the real GPU at Medium (camera placed by a scratch script, the player's own car hidden): [side by side](evidence/2026-12-27-3d/cars-lineup.png), [coupe](evidence/2026-12-27-3d/cars-coupe.png), [hatch](evidence/2026-12-27-3d/cars-hatch.png), [GT](evidence/2026-12-27-3d/cars-gt.png), [GT from behind](evidence/2026-12-27-3d/cars-gt-rear.png). No badges or grilles; none of them reads as a real make. The three shapes are easy to tell apart from the side, less so from the front. No console errors or exceptions. `[RUNTIME]`
+- In the "race in the 3D view" case (City Circuit, six cars): 224 draw calls and 249,068 triangles per frame, against 192 and 234,092 after Task 11. Each car is now 15 meshes (17 for a GT) instead of 13. `[RUNTIME]`
+- The first full smoke run after the change: 25 of 27. The hand-tracking case timed out ("CDP timeout") and mirror AR missed GO. The cause was the test, not the game: the case "rendering does not change the race state" (Task 10) draws 30 full-size frames at once, and with Task 11's scenery each costs SwiftShader about 2–2.5 s, so the page stopped answering for more than 60 s afterwards. Low-detail cars gave the same stall, so it is not the new paint. A Medium race also needs about 45–50 s to reach GO under SwiftShader now (the countdown moves at most 0.25 s per frame). The 30 frames are now drawn into a 128 × 72 corner (the stall drops to about 12 s), and the smoke waits up to 90 s for GO in 3D races (was 45 s). Those four cases then passed. `[RUNTIME]`
+- Full smoke run after that: **27 of 27 passed** (about 11½ minutes). `[RUNTIME]`
+
+**Auto quality (plan Task 13, 2026-12-28):**
+- New unit tests in `tests/quality.test.mjs` (5): failed first (module not found), then passed. `npm test`: 65 of 65. `[RUNTIME]`
+- The "race in the 3D view" smoke case now also checks, after 10 s of racing on Auto, that Auto runs the race and the view is at the saved step (or step 0). With Auto switched off for a trial run it failed ("auto": false); with it on it passed. `[RUNTIME]`
+- Under SwiftShader that race drew 30 frames in about 15 s. Every frame is over Auto's 250 ms hitch limit, so Auto doesn't step in the smoke test (the plan expected it to). The steps were checked on the real GPU instead (4d-3). `[RUNTIME]`
+- Full smoke run: **27 of 27 passed** (about 11 minutes). `[RUNTIME]`
+
+**The menu's 3D scene (plan Task 14, 2026-12-28):**
+- Two new smoke cases.
+  - "menu: 3D scene runs on the menu and stops when leaving it" failed first ("timed out waiting for menu scene frames"), then passed.
+  - "menu: 20 round trips to set-up leak no WebGL contexts" (the plan's Review Focus #2) passed before and after, with no "too many active WebGL contexts" or "context lost" message. Before the scene existed it had nothing to catch. `[RUNTIME]`
+- **The early-click case broke.** Once the scene was in, "menu: choosing a mode before the map list has arrived" failed in 3 runs of 3 ("timed out waiting for app started").
+  - Cause: the case before it ends by going to set-up and back, which restarts the scene. The slowed reload then waited behind the new scene's first frame. A scratch measurement showed the new page appearing after 17 s and the app starting after 30.5 s, over the 30 s limit.
+  - On the real GPU the same restart froze the page for 1.4–1.9 s.
+  - The fix is `View3D.warmUp` ([current/rendering-and-audio.md §2.6a](current/rendering-and-audio.md#26a-the-menus-3d-scene-plan-task-14-2026-12-28)), not a change to the test. After it, the case passed (24 s) and the longest block per return on the real GPU was 0.24–0.49 s. `[RUNTIME]`
+- **The menu cases got faster:** the keyboard case went from 27–31 s to 7 s, and the 20 round trips from 42–45 s to 25 s. `[RUNTIME]`
+- **One test-hook change** (a ledger ruling): `window.__hgrcAttract.frames` counts frames across scene starts. The plan's restart check compares against the previous scene's count, and counting from 0 needed 7 or more new frames within 10 s under SwiftShader. `[RUNTIME]`
+- `npm test`: 67 of 67 after moving the race helpers to `raceSetup.js`. `[RUNTIME]`
+- **Screenshots on the real GPU** (Medium, 1280×720, made with a scratch script).
+  - The first set showed the plan's camera hiding the leader behind the mode cards (it was centred) and often standing against a building wall: Oval Raceway's buildings are 136–233 units tall, and the camera sat at height 90 and radius 260.
+  - After two changes, the leader is framed low on the right and the camera stops in front of walls: [menu-3d.png](evidence/2026-12-27-screens/menu-3d.png), [menu-3d-later.png](evidence/2026-12-27-screens/menu-3d-later.png).
+  - The wall test has a unit test (`rayClearance` in `tests/render.test.mjs`). It failed first ("does not provide an export named 'rayClearance'"), then passed. `npm test`: 68 of 68. `[RUNTIME]`
+- Full smoke runs: **29 of 29 passed** before the camera changes and again after them (about 10 minutes of cases each), with no page exceptions. `[RUNTIME]`
+
+## 4d. Performance on this PC (2026-12-27, plan Task 8)
+
+Measured with `scripts/perf.mjs` on the owner's PC: Chrome 159, headless but on the **real GPU**: "ANGLE (Intel, Intel(R) Graphics (0x0000A7AC) Direct3D11 vs_5_0 ps_5_0, D3D11)". City Circuit, 3D view, the player plus 5 AI cars, keyboard driving, 20 s per level, 1280×720. Hand tracking runs on Chrome's fake camera. The fake camera shows no hands, so the tracker runs palm detection on every frame, its most expensive path: a worst case for the tracker. `[RUNTIME]`
+
+| Level | Frames per second, tracking on | 95% of frames within | Hand-tracking frames per second | Frames per second, tracking off |
+|---|---|---|---|---|
+| Menu (no race) | 31.2 | 50 ms | 31.4 | – |
+| Low | 30.9 | 49.9 ms | 31.1 | 59.7 |
+| Medium | 30.1 | 50.0 ms | 30.8 | 60.0 |
+| High | 29.7 | 50.0 ms | 29.9 | 60.0 |
+
+Evidence: [tracking on](evidence/2026-12-27-perf-baseline.json), [tracking off](evidence/2026-12-27-perf-baseline-no-tracker.json).
+
+What this shows `[RUNTIME]`:
+- **Hand tracking, not graphics, sets the frame rate today.** Without tracking, every level runs at 60 fps, the display's limit. With tracking, every level, and even the menu, runs at about 30 fps.
+- Each detection takes about 30 ms on the GPU and runs on the page's main thread for every camera frame (about 30 a second), so little time is left for drawing (KI-52).
+- The first detection on the GPU took **9–15 s** in every run, then 25–32 ms each (KI-53).
+- The quality level barely changes anything yet (30.9 → 29.7 fps): there is room on the GPU for the realistic 3D work, but the target "at least 45 fps at Medium with tracking on" from the design can't be reached by graphics settings alone (question Q-19).
+
+**Found while measuring: hand tracking stalled on the GPU path (KI-51, fixed).** The first baseline run showed 60 fps with tracking on, but the tracker had processed only one frame. A diagnostic run showed the camera video kept playing while the tracker's `requestVideoFrameCallback` stopped firing after the GPU path's ~10 s first detection; with the video inside the page it never fired. Ten direct detections took 10,344 ms for the first and 25–32 ms for each of the others, so the GPU itself worked. On the CPU path the callback kept firing (10–12 frames a second, about 90 ms each). The tracker now uses `requestAnimationFrame` ([handTracker.js:140-144](../src/input/hands/handTracker.js#L140-L144)). `perf.mjs` now fails if tracking stalls: before the fix it reported "hand tracking stalled: 0 frames in 5 s (GPU)", after it 32 tracking frames a second. Whether a visible (not headless) Chrome window had the same stall is **UNKNOWN**. `[RUNTIME]`
+
+### 4d-2. Early check with the photo art (plan Task 10, the performance gate)
+
+Same set-up, Medium only, taken one run after another over about 25 minutes in the afternoon. The PC's own load changed a lot between runs: tracking alone on the menu ranged from 28.5 to 51.2 fps (31.2 in the morning baseline). So the runs alternate between looks, and the table gives each look's spread and median rather than one number. All 14 runs: [evidence/2026-12-27-perf-prototype-runs.json](evidence/2026-12-27-perf-prototype-runs.json). `[RUNTIME]`
+
+| Medium, tracking on | Runs | Frames per second | Median | Hand-tracking fps, median |
+|---|---|---|---|---|
+| Code-made look (art blocked) | 5 | 45.9, 43.4, 42.4, 40.1, 19.4 | 42.4 | 41.5 |
+| Photo art | 5 | 25.0, 44.2, 26.6, 47.7, 35.5 | 35.5 | 35.1 |
+| Photo art, shadows off and pixel ratio 0.94 (what Auto's step 4 will give) | 3 | 45.0, 41.0, 46.6 | 45.0 | 44.1 |
+| Photo art, tracking **off** | 1 | 59.4 (the screen's limit) | – | – |
+
+What this shows `[RUNTIME]`:
+- Without tracking the photo look runs at 60 fps. With tracking it is about 16% slower than the code-made look at the median, and two of five runs fell to 25–27 fps. That misses the gate the plan set before Task 11 (with tracking, at most 10% slower and at least 28 fps).
+- With shadows off and pixel ratio 0.94 it matches the code-made look (45 vs 42 fps median; tracker 44 vs 42). That passes, so work continues with Task 11. On this PC, Auto (plan Task 13) will need to step down to at least that level while hand tracking runs, and the final run (plan Task 18) checks it again.
+- The code-made look also had one bad run (19.4 fps), so single runs say little on this PC; compare runs taken next to each other.
+- In headless Chrome the device pixel ratio is 1, so Medium's pixel-ratio cap (1.25) changes nothing here; step 4's 0.94 lowers the resolution only slightly. Turning shadows off is the main saving.
+
+### 4d-3. Auto quality on this PC (2026-12-28, plan Task 13)
+
+Same set-up as 4d: `scripts/perf.mjs`, headless Chrome 159 on the real Intel GPU, City Circuit, the player plus 5 AI cars, hand tracking on Chrome's fake camera. The fake camera shows no hands, so the tracker runs palm detection on every frame: its slowest path. All runs: [evidence/2026-12-28-perf-auto.json](evidence/2026-12-28-perf-auto.json). `[RUNTIME]`
+
+Three Auto races in a row, 30 s each (each race starts at the step the one before saved):
+
+| Run | Frames per second | Hand-tracking fps | Step at the end | Saved for the next race |
+|---|---|---|---|---|
+| Tracking alone, on the menu | 27.0 | 27.6 | – | – |
+| Auto, first race (Medium, photo art) | 20.3 | 21.9 | 4 | 5 (Low) |
+| Auto, second race (Low) | 24.1 | 24.6 | Low | 5 |
+| Auto, third race (Low) | 23.8 | 24.2 | Low | 5 |
+
+Then Medium held at step 4 (`--query perfStep=4`) against Low, alternating, 20 s each:
+
+| Tracking on | Run 1 | Run 2 | Tracking alone on the menu, before each run |
+|---|---|---|---|
+| Medium at step 4 (photo art, shadows off, 0.75 resolution) | 34.1 fps | 23.0 fps | 24.3, 24.8 fps |
+| Low (code-made look) | 21.9 fps | 23.8 fps | 31.6, 26.0 fps |
+
+What this shows `[RUNTIME]`:
+- With tracking on, the hand tracker sets the frame rate (35–40 ms per detection, on the page's main thread), not the graphics. Low is no faster than Medium at step 4, and neither comes near 45 fps.
+- So Auto, which steps down whenever frames average over 22 ms, walks all the way to Low on this PC: the player loses the photo look and nothing gets smoother. That misses the design's target "Auto settles above Low (step 4 or better)". For that case the design says to stop and ask the owner: question Q-20 in [open-questions-and-assumptions.md](open-questions-and-assumptions.md).
+- The tracker was slower than in the morning baseline of 2026-12-27 (24–32 fps alone against 31; 35–40 ms per detection against 25–32), so the PC was busier. Real hands in view may track faster than the fake camera; only a play-test shows that.
+
+**After the owner's decision (D-010): Auto leaves out hand-tracking time.** Two new unit tests failed first (45 ms frames with 35 ms of tracking stepped all the way to Low), then passed; `npm test` 67 of 67. The first version counted only the race's own tracker, and perf.mjs's tracker is a separate one (the race is driven by keyboard), so Auto still went to Low (19.3 fps, saved Low). Now every tracker on the page adds to one total. Two Auto races in a row, 30 s each, tracking on: `[RUNTIME]`
+
+| Run | Frames per second | Hand-tracking fps | Step at the end | Saved |
+|---|---|---|---|---|
+| Tracking alone, on the menu | 25.3 | 25.2 | – | – |
+| Auto, first race | 21.4 | 21.8 | 0 (full photo look) | nothing (no step) |
+| Auto, second race | 20.4 | 20.9 | 0 | nothing |
+
+So with hand tracking Auto now keeps the photo look, at about the frame rate Low gave (22–24 fps). The design's 45 fps target with tracking is still out of reach on this PC (Q-19).
 
 ## 5. Manual checks (not yet done by a person)
 

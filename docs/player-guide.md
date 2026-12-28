@@ -14,7 +14,7 @@ The first time you use hand steering, the browser asks to use your camera. Choos
 
 ## 2. Ways to play
 
-Pick one from the main menu.
+Pick one from the main menu. In the 3D view, a computer-driven race plays behind the menu. It stops as soon as you open another screen, follows your Graphics choices, and is a still picture if your device is set to reduce motion. To turn it off, choose "2D top-down" under Graphics.
 
 | Mode | What it is |
 |---|---|
@@ -31,7 +31,7 @@ Pick one from the main menu.
 2. **Map:** pick one of the tracks, or load a map file someone sent you.
 3. **Race:** set the number of laps, the opponents and their level. "Pickups" turns the items on or off (section 6).
 4. **Players:** choose each player's controls.
-5. **Graphics** (open the fold at the bottom of the options): "3D" looks better; "2D top-down" is lighter for older computers. Lower the **Quality** if the game stutters. **Auto** is the default; for now it works like Medium. **Sky** and **Speed effects** are being built and don't change the picture yet.
+5. **Graphics** (open the fold at the bottom of the options): "3D" looks better; "2D top-down" is lighter for older computers. Lower the **Quality** if the game stutters. **Auto** is the default: it starts at Medium (Low on a phone or tablet) and, if the game can't keep up while you race, lowers the graphics one step at a time with a short notice; the level it reaches is kept for your next races. The time hand tracking takes doesn't count, so with hand steering Auto keeps the realistic look unless the graphics themselves are too slow. **Sky** picks a day or sunset sky (above Low). **Speed effects** is being built and doesn't change the picture yet.
 6. Press **Start**. If you chose hand steering, the hand check comes next (section 4).
 
 The race starts after a 3-2-1 countdown. Finish all the laps, or reach the end of a sprint, before the others.

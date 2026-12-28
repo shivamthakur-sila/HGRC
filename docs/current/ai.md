@@ -15,26 +15,26 @@
 - The racing-line AI, the 0–7 opponent range (P-007) and the pickups (P-015) are **provisional** choices. See [../decisions.md](../decisions.md).
 
 ## 1. Where the AI runs `[CODE]`
-- **Every step:** on every fixed 1/60 s step, `GameSession` asks each AI driver for an input with `decide(car, race)`, then calls `race.step()` ([session.js:182-185](../../src/game/session.js#L182-L185)).
-- **Creation:** `buildRace()` makes one driver per AI entrant ([app.js:402-413](../../src/game/app.js#L402-L413)). Level `'classic'` gets a `NeuralDriver`; any other level gets an `AIDriver`.
-- **Randomness:** all `AIDriver`s in a race share one random generator. Its seed is the race seed XOR `0x5bd1e995`, and the race seed is fresh for each race ([app.js:385-389](../../src/game/app.js#L385-L389), [app.js:406](../../src/game/app.js#L406)). The same seed and the same inputs give the same race; the determinism test checks this.
-- **Online:** only the host runs AI drivers. Clients see AI cars through the host's snapshots. When a remote player leaves, a Medium `AIDriver` drives their car ([session.js:308-311](../../src/game/session.js#L308-L311)). See [multiplayer.md](multiplayer.md).
+- **Every step:** on every fixed 1/60 s step, `GameSession` asks each AI driver for an input with `decide(car, race)`, then calls `race.step()` ([session.js:225-228](../../src/game/session.js#L225-L228)).
+- **Creation:** `buildRace()` makes one driver per AI entrant ([raceSetup.js:24-35](../../src/game/raceSetup.js#L24-L35)). Level `'classic'` gets a `NeuralDriver`; any other level gets an `AIDriver`.
+- **Randomness:** all `AIDriver`s in a race share one random generator. Its seed is the race seed XOR `0x5bd1e995`, and the race seed is fresh for each race ([app.js:425-429](../../src/game/app.js#L425-L429), [app.js:446](../../src/game/app.js#L446)). The same seed and the same inputs give the same race; the determinism test checks this.
+- **Online:** only the host runs AI drivers. Clients see AI cars through the host's snapshots. When a remote player leaves, a Medium `AIDriver` drives their car ([session.js:351-354](../../src/game/session.js#L351-L354)). See [multiplayer.md](multiplayer.md).
 
 ## 2. Setting up opponents ([app.js](../../src/game/app.js)) `[CODE]`
 
 | Setup option | Values | Default | Source |
 |---|---|---|---|
-| Opponents | 0–7 racing against AI; 0–6 in split screen; 0–4 online, and at most 7 minus the connected friends | 5 | [app.js:184-188](../../src/game/app.js#L184-L188), [app.js:683](../../src/game/app.js#L683), [storage.js:12](../../src/game/storage.js#L12) |
+| Opponents | 0–7 racing against AI; 0–6 in split screen; 0–4 online, and at most 7 minus the connected friends | 5 | [app.js:224-228](../../src/game/app.js#L224-L228), [app.js:700](../../src/game/app.js#L700), [storage.js:12](../../src/game/storage.js#L12) |
 | AI level | Easy, Medium, Hard, Mixed | Medium | [index.html:47-48](../../index.html#L47-L48), [storage.js:13](../../src/game/storage.js#L13) |
 | Add the classic neural-network car (experimental) | on / off | off | [index.html:49](../../index.html#L49), [storage.js:14](../../src/game/storage.js#L14) |
 
-- These options are hidden in time trials, which have no AI ([app.js:195](../../src/game/app.js#L195)).
-- **Names and colours** ([app.js:21-23](../../src/game/app.js#L21-L23), [app.js:391-400](../../src/game/app.js#L391-L400)):
+- These options are hidden in time trials, which have no AI ([app.js:235](../../src/game/app.js#L235)).
+- **Names and colours** ([app.js:18-20](../../src/game/app.js#L18-L20), [app.js:431-440](../../src/game/app.js#L431-L440)):
   - Names, in order: Nova, Bolt, Kestrel, Juniper, Rook, Sable, Vega, Pico, Orbit, Dash. Ids are `ai1`, `ai2` and so on.
   - Colours come from an 8-entry list, starting `#e8402a` (red), `#2a7de8` (blue), `#2ec27e` (green).
 - **Mixed** gives Easy, Medium and Hard in turn: `ai1` Easy, `ai2` Medium, `ai3` Hard, `ai4` Easy, and so on.
-- **Grid order:** AI cars first (`ai1` on pole), then the classic car, then the human players at the back ([app.js:427](../../src/game/app.js#L427)).
-- **Classic car:** id `nn`, name "Classic NN", colour `#08f`. It comes on top of the opponent count. Online it is always off ([app.js:683](../../src/game/app.js#L683)).
+- **Grid order:** AI cars first (`ai1` on pole), then the classic car, then the human players at the back ([app.js:467](../../src/game/app.js#L467)).
+- **Classic car:** id `nn`, name "Classic NN", colour `#08f`. It comes on top of the opponent count. Online it is always off ([app.js:700](../../src/game/app.js#L700)).
 
 ## 3. Track data the AI uses ([track.js](../../src/maps/track.js)) `[CODE]`
 - **Centreline:** resampled every 10 units or so (`SAMPLE_STEP`), with a tangent at each sample ([track.js:70-101](../../src/maps/track.js#L70-L101)).

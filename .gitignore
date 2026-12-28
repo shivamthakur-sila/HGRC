@@ -5,3 +5,4 @@ certs/
 # smoke-test scratch output
 .smoke/
 vendor/
+.perf/

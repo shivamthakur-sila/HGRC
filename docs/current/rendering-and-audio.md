@@ -2,7 +2,8 @@
 
 > Status: describes the **new-app code of 2026-12-23**, committed locally on 2026-12-23 on branch `hand-steering-build` (not pushed; parent commit `f8ca25b`). Line links point at that commit; re-check them after the code changes.
 > **Realistic graphics are still a future goal** `[OWNER]` (D-007 in [../decisions.md](../decisions.md)), planned in [../blueprint/realistic-graphics.md](../blueprint/realistic-graphics.md) `[PROPOSED]`. Section 7 compares that plan with what exists now.
-> **Provisional:** the art style (clean low-poly, procedural, no downloaded art: P-021), three.js as the engine (P-022) and mirror AR as the AR scope (P-008) were chosen without owner confirmation. See [../decisions.md](../decisions.md).
+> **Provisional:** three.js as the engine (P-022) and mirror AR as the AR scope (P-008) were chosen without owner confirmation. The art style is changing: D-009 (approved 2026-12-27) replaces the clean low-poly, code-made look (P-021) with photo materials and a photo sky. So far (plan Tasks 10 and 11) the sky, the lighting, the road, the grass, pavements, kerbs, buildings and trees use them (2.1a). Since plan Task 12 the cars are three original code-built styles (2.5), and since plan Task 13 Auto quality steps down while racing (2.7). Barriers and the start gantry are still code-made. See [../decisions.md](../decisions.md).
+> **Line links into view3d.js** in section 2 date from before the D-009 work and drift while it continues; they are refreshed at the end of the overhaul (plan Task 18). Links in 1, 2.1a, 2.5, 2.6, 2.6a, 2.7 and 2.10, and links into scenery.js, cars.js, autoQuality.js and attract.js, are current.
 > The old Canvas 2D renderer is described in [../classic/rendering-and-audio.md](../classic/rendering-and-audio.md).
 
 Contents: [1. Which view runs](#1-which-view-runs) · [2. The 3D view](#2-the-3d-view) · [3. The 2D view](#3-the-2d-view) · [4. Minimap](#4-minimap) · [5. HUD](#5-hud) · [6. Audio](#6-audio) · [7. Compared with the realistic-graphics plan](#7-compared-with-the-realistic-graphics-plan) · [8. What was verified](#8-what-was-verified) · [9. Changes from the classic renderer](#9-changes-from-the-classic-renderer)
@@ -10,7 +11,7 @@ Contents: [1. Which view runs](#1-which-view-runs) · [2. The 3D view](#2-the-3d
 ## 1. Which view runs
 
 The race set-up has a "Graphics" fold with "View" (3D or 2D top-down), "Quality" (Auto, Low, Medium, High), "Sky" (Day, Sunset) and "Speed effects" (On, Off) ([index.html:62-65](../../index.html#L62-L65)). They are saved in the settings; the defaults are 3D, Auto, Day, and speed effects on unless the system asks for reduced motion ([storage.js:7-11](../../src/game/storage.js#L7-L11)). `[CODE]`
-- **Not working yet (2026-12-27, D-009 in progress):** "Auto" behaves as Medium, because `View3D` falls back to Medium for a level it doesn't know ([view3d.js:29](../../src/render/view3d.js#L29)); the Auto ladder comes in plan Task 13. "Sky" and "Speed effects" are saved but not used by the renderer yet (plan Tasks 15 and 16). `[CODE]`
+- **Not working yet (2026-12-28, D-009 in progress):** "Sky" chooses which sky photo is used (2.1a), but Sunset doesn't yet change the sun's direction or light the windows (plan Task 16). "Speed effects" is passed to the view but not used yet (plan Task 15), so Auto's steps 2 and 3 (speed effect, bloom) change nothing yet. "Auto" steps down while racing since plan Task 13 (2.7). `[CODE]`
 
 | Setting and condition | View used |
 |---|---|
@@ -19,11 +20,11 @@ The race set-up has a "Graphics" fold with "View" (3D or 2D top-down), "Quality"
 | 3D, but no WebGL | `View2D`, with the notice "WebGL is not available: using the 2D view." |
 | 3D, but loading or starting `View3D` throws | `View2D`, with the notice "The 3D view could not start: using the 2D view." |
 
-This is decided in `GameSession.start` ([session.js:51-90](../../src/game/session.js#L51-L90)):
-- Each race gets a fresh copy of the canvas, because a canvas keeps the first context type (2D or WebGL) it was given. After a failed WebGL attempt the canvas is replaced again ([session.js:54-57](../../src/game/session.js#L54-L57), [session.js:68-76](../../src/game/session.js#L68-L76)).
+This is decided in `GameSession.start` ([session.js:56-113](../../src/game/session.js#L56-L113)):
+- Each race gets a fresh copy of the canvas, because a canvas keeps the first context type (2D or WebGL) it was given. After a failed WebGL attempt the canvas is replaced again ([session.js:59-62](../../src/game/session.js#L59-L62), [session.js:90-99](../../src/game/session.js#L90-L99)).
 - `view3d.js` is loaded with a dynamic `import()`, so three.js is only fetched when the 3D view is used.
 
-**Renderer interface.** Both views have `kind` (`'3d'` or `'2d'`), `render(race, views, alpha, dt)` and `dispose()`. `views` is a list of `{ carId, rect }`, one per local player. `alpha` blends each car between its previous and current position (`px`, `py`, `pa`), because the simulation runs in fixed 60 Hz steps and frames fall between them ([session.js:147-171](../../src/game/session.js#L147-L171)). The views read the race; they don't change it. `[CODE]` The game loop and simulation are in [architecture.md](architecture.md).
+**Renderer interface.** Both views have `kind` (`'3d'` or `'2d'`), `render(race, views, alpha, dt)` and `dispose()`. `views` is a list of `{ carId, rect }`, one per local player. `alpha` blends each car between its previous and current position (`px`, `py`, `pa`), because the simulation runs in fixed 60 Hz steps and frames fall between them ([session.js:170-206](../../src/game/session.js#L170-L206)). The views read the race; they don't change it. `[CODE]` The game loop and simulation are in [architecture.md](architecture.md).
 
 ## 2. The 3D view
 
@@ -33,34 +34,68 @@ This is decided in `GameSession.start` ([session.js:51-90](../../src/game/sessio
 
 ### 2.1 Set-up
 - **three.js 0.188.0**, served from `vendor/three/` (generated by `npm run vendor`, not committed). World `(x, y)` maps to three.js `(x, 0, y)`; a car's heading is its rotation about the Y axis ([view3d.js:1-4](../../src/render/view3d.js#L1-L4)). `[CODE]`
-- **Renderer** ([view3d.js:31-39](../../src/render/view3d.js#L31-L39)): antialiasing per quality level; an alpha channel only in AR; `powerPreference: 'high-performance'`; sRGB output; ACES filmic tone mapping at exposure 1.05.
-- **Shadows** (Medium and High only): `PCFShadowMap` filtering ([view3d.js:35-38](../../src/render/view3d.js#L35-L38)). three.js 0.188 no longer has the soft variant: given `PCFSoftShadowMap` it switches to `PCFShadowMap` and logs a warning (`node_modules/three/build/three.module.js`, line 9350). `[CODE]`
-- **Sky and fog** ([view3d.js:58-62](../../src/render/view3d.js#L58-L62)): a flat sky colour (`#9cc7ef`) as the background, and linear fog in the same colour from 35% of the level's fog distance to 100%. Neither is used in AR.
-- **Lights** ([view3d.js:63-79](../../src/render/view3d.js#L63-L79)):
+- **Renderer** ([view3d.js:38-46](../../src/render/view3d.js#L38-L46)): antialiasing per quality level; an alpha channel only in AR; `powerPreference: 'high-performance'`; sRGB output; ACES filmic tone mapping at exposure 1.05.
+- **Shadows** (Medium and High only): `PCFShadowMap` filtering ([view3d.js:42-45](../../src/render/view3d.js#L42-L45)). three.js 0.188 no longer has the soft variant: given `PCFSoftShadowMap` it switches to `PCFShadowMap` and logs a warning (`node_modules/three/build/three.module.js`, line 9350). `[CODE]`
+- **Sky and fog** ([view3d.js:69-73](../../src/render/view3d.js#L69-L73)): a flat sky colour (`#9cc7ef`) as the background, and linear fog in the same colour from 35% of the level's fog distance to 100%. Neither is used in AR.
+- **Lights** ([view3d.js:74-90](../../src/render/view3d.js#L74-L90)):
   - A hemisphere light (sky `#dbeaff`, ground `#4c6b3c`, intensity 1.1).
   - A directional "sun" (`#fff3dd`, intensity 2.2) that casts shadows with a square shadow camera of ±900 units.
-  - Before each view is drawn, the sun moves to stay above that view's car ([view3d.js:347-351](../../src/render/view3d.js#L347-L351)). Shadows therefore only exist within about 900 units of the followed car.
-- No environment map, sky dome or post-processing. `[CODE]`
+  - Before each view is drawn, the sun moves to stay above that view's car ([view3d.js:435-439](../../src/render/view3d.js#L435-L439)). Shadows therefore only exist within about 900 units of the followed car.
+- No environment map, sky dome or post-processing **in the code-made look**. With the photo art, the sky photo is the background and the environment light (2.1a). No post-processing yet. `[CODE]`
+- The sky, fog and light values above are the code-made look's. The photo look changes them as 2.1a says.
+
+### 2.1a Photo art (D-009, from 2026-12-27)
+The CC0 photo files fetched by `npm run vendor` (sky photos and road, grass, pavement, wall and roof materials: [../provenance.md](../provenance.md)) are loaded by [src/render/art.js](../../src/render/art.js). `[CODE]`
+
+**When the race uses them.** All of these must hold, otherwise the race uses the code-made look:
+- the view is 3D, and the quality is Auto, Medium or High (Low keeps the code-made look and doesn't fetch the files) ([session.js:77-81](../../src/game/session.js#L77-L81));
+- not mirror AR (AR has no sky and stays code-made) ([view3d.js:59-62](../../src/render/view3d.js#L59-L62));
+- `vendor/assets/manifest.json` exists (`npm run vendor` writes it only when every file passed its SHA-256 check), and **every** file of the chosen sky loads. If any one fails, `loadArt` returns nothing and logs one warning, `HGRC art missing: <what failed>. Using the code-made look.` (for example `asphalt-nor_gl-1k.jpg did not load`): the race never mixes photo and code-made parts ([art.js](../../src/render/art.js)).
+
+**Loading.** `GameSession.start` waits for `loadArt({ sky })` before it creates the 3D view ([session.js:81](../../src/game/session.js#L81)). `art.js` keeps each sky's set in memory, so the next race doesn't fetch again; only the chosen sky is fetched (a day race requests 20 files: the manifest, one sky, and three maps for each of the six materials). File names come from the manifest and must match `[a-z0-9_-]+.(hdr|jpg)`; everything is fetched from this server's `vendor/assets/`. The view never frees these textures, because the next race reuses them; it frees only the lighting it made from the sky and the scenery's own canvas textures ([view3d.js:368-404](../../src/render/view3d.js#L368-L404)).
+
+**What changes with them** (lighting: [view3d.js:90-107](../../src/render/view3d.js#L90-L107); everything on the ground: [scenery.js](../../src/render/scenery.js), built by `buildScenery` from [view3d.js:127](../../src/render/view3d.js#L127)):
+
+| | Code-made look | Photo look |
+|---|---|---|
+| Background | Flat `#9cc7ef` | The sky photo (Day: Kloofendal partly cloudy; Sunset: Belfast sunset), 2K HDR |
+| Lighting | Hemisphere light 1.1 and the sun | Image-based lighting from the sky photo (a PMREM environment map) for every physically based material, hemisphere light cut to 0.35, and the sun: Day `#fff3dd` at 1.8, Sunset `#ffb27a` at 1.4 |
+| Fog colour | The sky colour | A fixed horizon colour per sky: Day `#c3d5e4`, Sunset `#d99a74` |
+| Road | Noise texture, one tile per 300 units | Photo asphalt with its normal and roughness maps, one tile per 3 m (30 units), in world coordinates |
+| Grass | Noise texture, one tile per 600 units | Grass photo, one tile per 2 m, with a large-scale light and dark tint (seeded value noise, multiplied in through vertex colours) so the repeat doesn't show. The photo is mostly brown soil with sparse blades, so the tint also pulls it strongly towards green |
+| Pavements | None | On maps with buildings: a 3 m concrete pavement along every road piece, with a lighter 30 cm kerbstone band at the road edge. Both are the road pieces again, wider, drawn just under the road, so junctions need no outline (2.2) |
+| Kerbs | None | On circuits: red and white blocks (1 m each), 1.4 m wide, on the road along the inside edge of every corner that bends at least 1/900 per unit for at least 6 m |
+| Building walls | Facade texture with painted windows, six tints | Painted plaster (65%) or red brick (35%), chosen per building, lightly tinted per building; real window panes in rows (one per 4 m bay per 3 m floor) of glass that mirrors the sky |
+| Roofs | Flat, dark grey | Flat, roof-tile photo |
+| Trees | Round low-poly crowns | Three crown shapes: round, cone and a two-blob cluster |
+| Cars, barriers, start gantry | Code-made | Still code-made (cars: plan Task 12) |
+
+**The set-up screen** shows "Photo graphics files are missing: run npm run vendor. Using the simple look." under Graphics when the manifest can't be loaded ([app.js:267-273](../../src/game/app.js#L267-L273)).
+
+**Cost.** On this PC's Intel GPU, Medium with the photo look and no hand tracking runs at the screen's 60 fps. With hand tracking sharing the GPU it is slower than the code-made look and varies more; with shadows off it matches the code-made look (numbers: [running-and-testing.md section 4d](../running-and-testing.md)). Under SwiftShader software rendering, the first frame with the photo look takes 5–7 s (the lighting is prepared and the textures are uploaded on the CPU). `[RUNTIME]`
 
 ### 2.2 What is in the scene
 
 | Object | How it's built | Source |
 |---|---|---|
-| Ground | One square plane centred on the map, reaching at least 6,000 units past its edges; grass texture repeated every 600 units. Not in AR. | [view3d.js:84-94](../../src/render/view3d.js#L84-L94) |
-| Roads | **Every** road piece of the map, merged into one mesh: each rounded piece is a triangle fan at height 0.6. Asphalt texture with world-space coordinates (one tile per 300 units), so overlapping pieces at junctions look seamless. | [view3d.js:96-102](../../src/render/view3d.js#L96-L102) |
-| Centre dashes | 30-unit white dashes every 70 units, 4.4 wide, on every graph segment longer than 60 (not just the route). One mesh. | [view3d.js:104-115](../../src/render/view3d.js#L104-L115) |
-| Barriers | The track walls (route only) as 12-unit-high strips with a red and white stripe every 60 units. Double-sided. | [view3d.js:117-131](../../src/render/view3d.js#L117-L131) |
-| Start and finish | A checkered strip across the road (one on circuits; start and finish on sprints), plus a gantry with two posts, a beam and a red banner (not in AR) | [view3d.js:133-153](../../src/render/view3d.js#L133-L153), [view3d.js:525-544](../../src/render/view3d.js#L525-L544) |
-| Building walls | One merged mesh of vertical quads on every footprint edge, 0.9 × the building's height. Facade texture (one tile per 64 × 48 units), tinted per building from a 6-colour palette with a fixed seed. Not in AR. | [view3d.js:181-220](../../src/render/view3d.js#L181-L220) |
-| Roofs | Flat caps at wall height, fanned from the footprint centre, dark grey. No pitched roofs. | [view3d.js:221-238](../../src/render/view3d.js#L221-L238) |
-| Trees | Two instanced meshes: 6-sided trunks and low-poly flat-shaded crowns (subdivided icosahedrons). Each tree gets a seeded size (0.8–1.3×), rotation and shade of green. Only the first `treeLimit` trees in the map file are drawn. Not in AR. | [view3d.js:241-272](../../src/render/view3d.js#L241-L272) |
-| Cars | One procedural model per car, made on first sight (2.5) | [view3d.js:274-284](../../src/render/view3d.js#L274-L284) |
-| Pickups | 20-unit translucent cyan boxes that bob and spin; hidden while waiting to respawn | [view3d.js:160-163](../../src/render/view3d.js#L160-L163), [view3d.js:325-336](../../src/render/view3d.js#L325-L336) |
+| Ground | One square plane centred on the map, reaching at least 6,000 units past its edges; code-made grass texture repeated every 600 units, or the grass photo (2.1a) on an 80 × 80 grid that carries the tint. Not in AR. | [scenery.js:68-110](../../src/render/scenery.js#L68-L110) |
+| Roads | **Every** road piece of the map, merged into one mesh: each rounded piece is a triangle fan at height 0.6. Asphalt texture with world-space coordinates (code-made: one tile per 300 units; photo: one per 30 units, 2.1a), so overlapping pieces at junctions look seamless. | [scenery.js:112-126](../../src/render/scenery.js#L112-L126) |
+| Pavements and kerbstones (photo look only, maps with buildings) | Every road piece again, 60 units wider (pavement, height 0.2) and 6 units wider (kerbstones, height 0.4, the same concrete brightened), under the road at 0.6. Only the parts that stick out from under the road show. Not in AR. | [scenery.js:128-140](../../src/render/scenery.js#L128-L140) |
+| Corner kerbs (photo look only, circuits) | One mesh of strips at height 0.8 along the inside edge of each `kerbSpans` range ([sceneryGeometry.js:18-61](../../src/render/sceneryGeometry.js#L18-L61)). The track's `curv` is unsigned, so the inside of a corner comes from the racing line's turn direction. | [scenery.js:142-189](../../src/render/scenery.js#L142-L189) |
+| Centre dashes | 30-unit white dashes every 70 units, 4.4 wide, on every graph segment longer than 60 (not just the route). One mesh. | [view3d.js:115-126](../../src/render/view3d.js#L115-L126) |
+| Barriers | The track walls (route only) as 12-unit-high strips with a red and white stripe every 60 units. Double-sided. | [view3d.js:128-142](../../src/render/view3d.js#L128-L142) |
+| Start and finish | A checkered strip across the road (one on circuits; start and finish on sprints), plus a gantry with two posts, a beam and a red banner (not in AR) | [view3d.js:144-164](../../src/render/view3d.js#L144-L164), [view3d.js:453-472](../../src/render/view3d.js#L453-L472) |
+| Building walls | Vertical quads on every footprint edge, 0.9 × the building's height. Code-made: one merged mesh with the facade texture (one tile per 64 × 48 units), tinted per building from a 6-colour palette with a fixed seed. Photo: one mesh each for plaster and brick walls, in world units, with a light tint per building. Not in AR. | [scenery.js:302-358](../../src/render/scenery.js#L302-L358) (code-made), [scenery.js:191-299](../../src/render/scenery.js#L191-L299) (photo) |
+| Windows (photo look only) | `windowGrid` ([sceneryGeometry.js:69-82](../../src/render/sceneryGeometry.js#L69-L82)) per wall: a pane per 40-unit bay per 30-unit floor, 0.6 units in front of the wall, facing out. One glass mesh (metal-like, roughness 0.05, so it mirrors the sky). About 1 in 4 panes also has a warm lit copy 0.9 units out, in a separate mesh that is hidden for now (`scenery.litWindows`; plan Task 16 shows it at sunset). | [scenery.js:231-271](../../src/render/scenery.js#L231-L271) |
+| Roofs | Flat caps at wall height, fanned from the footprint centre: dark grey, or the roof-tile photo in world units. No pitched roofs. | [scenery.js:273-298](../../src/render/scenery.js#L273-L298) |
+| Trees | 6-sided trunks and flat-shaded crowns, instanced. Each tree gets a seeded size (0.8–1.3×), rotation and shade of green. Code-made: round crowns (subdivided icosahedrons). Photo: round, cone and two-blob crowns, about a third each, darker to suit the brighter sky light. Only the first `treeLimit` trees in the map file are drawn. Not in AR. | [scenery.js:360-409](../../src/render/scenery.js#L360-L409) |
+| Cars | One code-built model per car, made on first sight, in one of three styles (2.5) | [view3d.js:201-240](../../src/render/view3d.js#L201-L240) |
+| Pickups | 20-unit translucent cyan boxes that bob and spin; hidden while waiting to respawn | [view3d.js:171-174](../../src/render/view3d.js#L171-L174), [view3d.js:413-424](../../src/render/view3d.js#L413-L424) |
 
-**Not drawn in 3D:** road markings and traffic lights (the 3D view is not given them, [session.js:61](../../src/game/session.js#L61)), sidewalks, skid marks, particles. `[CODE]`
+**Not drawn in 3D:** road markings and traffic lights (the 3D view is not given them, [session.js:82](../../src/game/session.js#L82)), skid marks, particles; in the code-made look also pavements and kerbs. `[CODE]`
 
 ### 2.3 Procedural textures
-There are no image files. Every texture is drawn on a small canvas when the race starts ([view3d.js:407-453](../../src/render/view3d.js#L407-L453)). `[CODE]`
+Apart from the photo art (2.1a), there are no image files. Every other texture is drawn on a small canvas when the race starts (grass, asphalt and facade: [scenery.js:506-552](../../src/render/scenery.js#L506-L552); kerb stripes: [scenery.js:178-186](../../src/render/scenery.js#L178-L186)). `[CODE]`
 
 | Texture | Size | Content |
 |---|---|---|
@@ -69,37 +104,64 @@ There are no image files. Every texture is drawn on a small canvas when the race
 | Barrier stripes | 64 × 8 | Half red, half white |
 | Checker | 64 × 16 | 8 × 2 black and white squares, nearest-pixel filtering |
 
-All are sRGB `CanvasTexture`s with repeat wrapping and anisotropic filtering up to 8 ([view3d.js:47-54](../../src/render/view3d.js#L47-L54)).
+All are sRGB `CanvasTexture`s with repeat wrapping and anisotropic filtering up to 8 ([view3d.js:54-65](../../src/render/view3d.js#L54-L65)).
 
 ### 2.4 Geometry helpers and the `upTri` winding helper
-- **`upTri(ax, az, bx, bz, cx, cz)`** ([view3d.js:456-460](../../src/render/view3d.js#L456-L460)) orders the corners of a flat triangle so that its face points up (+Y). It computes the Y part of the cross product (b − a) × (c − a) and swaps b and c when it is negative.
+- **`upTri(ax, az, bx, bz, cx, cz)`** ([sceneryGeometry.js:84-89](../../src/render/sceneryGeometry.js#L84-L89), moved there from view3d.js on 2026-12-27) orders the corners of a flat triangle so that its face points up (+Y). It computes the Y part of the cross product (b − a) × (c − a) and swaps b and c when it is negative.
   - Road pieces, roofs and dashes come from 2D polygons whose winding isn't fixed, and mapping world `y` to three.js `z` mirrors the plane. Without this, some triangles would face down and be culled or lit wrongly. `[INFERRED]` reason; the code comment only says what it does.
-- **`fanGeometry(polys, height, uvScale)`** ([view3d.js:463-486](../../src/render/view3d.js#L463-L486)): a triangle fan from each polygon's centre, with world-space texture coordinates and normals pointing straight up. Correct only for convex shapes; road pieces are convex.
-- **`quadAlong` and `flatQuads`** ([view3d.js:488-507](../../src/render/view3d.js#L488-L507)): flat rectangles along a line (the dashes).
-- **`wallGeometry(segments, height, stripeLen)`** ([view3d.js:509-523](../../src/render/view3d.js#L509-L523)): one vertical quad per wall segment. The material is double-sided, so winding doesn't matter here.
+- **`fanGeometry(polys, height, uvScale)`** ([scenery.js:457-479](../../src/render/scenery.js#L457-L479)): a triangle fan from each polygon's centre, with world-space texture coordinates and normals pointing straight up. Correct only for convex shapes; road pieces are convex.
+- **`quadAlong` and `flatQuads`** ([view3d.js:416-435](../../src/render/view3d.js#L416-L435)): flat rectangles along a line (the dashes).
+- **`wallGeometry(segments, height, stripeLen)`** ([view3d.js:437-451](../../src/render/view3d.js#L437-L451)): one vertical quad per wall segment. The material is double-sided, so winding doesn't matter here.
 
 ### 2.5 Car models
-`makeCarModel(color, ghost)` ([view3d.js:547-599](../../src/render/view3d.js#L547-L599)). **Every car is modelled**, unlike the classic game. `[CODE]`
-- Parts: body, nose, roof and the car's colour as paint (roughness 0.35, metalness 0.4); a dark glass cabin; a spoiler; four 14-sided wheels on pivots; two glowing headlights and two tail lights. Size from `CAR` (30 wide, 50 long, [car.js:7-8](../../src/sim/car.js#L7-L8)).
+`makeCarModel(color, { style, ghost, detail })` in [cars.js](../../src/render/cars.js) ([cars.js:59-135](../../src/render/cars.js#L59-L135)), since plan Task 12 (2026-12-27). **Every car is modelled**, unlike the classic game. `[CODE]`
+- **Three original styles** ([cars.js:30-52](../../src/render/cars.js#L30-L52)): `coupe`, `hatch` (taller, with a longer roof) and `gt` (lower, with a rear wing). A car's style is its place in the race's car list, modulo 3 (`carStyleFor`, [cars.js:18](../../src/render/cars.js#L18)): player 1 is a coupe, the first opponent a hatch, the second a GT, and so on. No badges and no grille pattern, so no car reads as a real brand (pictures: [cars-lineup.png](../evidence/2026-12-27-3d/cars-lineup.png), [cars-coupe.png](../evidence/2026-12-27-3d/cars-coupe.png), [cars-hatch.png](../evidence/2026-12-27-3d/cars-hatch.png), [cars-gt.png](../evidence/2026-12-27-3d/cars-gt.png), [cars-gt-rear.png](../evidence/2026-12-27-3d/cars-gt-rear.png)).
+- **Body:** each style's side profile, with both wheel arches cut out, extruded across the car's width with a rounded 1.2-unit bevel ([cars.js:137-166](../../src/render/cars.js#L137-L166)). It is the group's first child. Size from `CAR` (30 wide, 50 long, [car.js:7-8](../../src/sim/car.js#L7-L8)): the bodies measure 49.5–50.3 long and 30 wide.
+- **Paint:** at Medium and High a clear-coated metallic paint (`MeshPhysicalMaterial`: metalness 0.6, roughness 0.35, clear coat 1 with roughness 0.08); at Low a plain `MeshStandardMaterial` and fewer curve segments.
+- **Other parts:** a dark glasshouse (roughness 0.05, metalness 0.9, so it mirrors the sky) with a painted roof panel; on the GT a dark wing on a post; four wheels on pivots, each a tyre (20 sides, 12 at Low) carrying a metal rim with 8 spokes in one merged geometry ([cars.js:168-177](../../src/render/cars.js#L168-L177)); two glowing headlights and two red tail lights placed at the ends of the profile.
 - Extras: a flame cone behind the car while boosting, and a translucent bubble while a shield is active.
-- That is 13 visible meshes per car (flame and bubble are usually hidden).
+- That is 15 visible meshes per car, 17 for a GT (flame and bubble are usually hidden). Each car has its own materials, because fading one car (below) changes its materials.
 
-Each frame ([view3d.js:299-324](../../src/render/view3d.js#L299-L324)):
+Each frame ([view3d.js:275-304](../../src/render/view3d.js#L275-L304)):
 - Position and heading are blended between the last two simulation steps.
 - Wheels spin with speed; front wheel pivots turn with steering (0.45 × the steering value).
 - Tail lights glow brighter while braking above speed 5.
 - Ghost cars (time trial) are drawn at 35% opacity and cast no shadow. A car that has just respawned flickers between 55% and 85% opacity.
 
 ### 2.6 Chase camera
-One perspective camera per followed car, near plane 2, far plane 20,000 ([view3d.js:359-385](../../src/render/view3d.js#L359-L385)). `[CODE]`
+One perspective camera per followed car, near plane 2, far plane 20,000 ([view3d.js:339-367](../../src/render/view3d.js#L339-L367)). `[CODE]`
 - It aims for a spot `150 + 0.08 × |speed|` units behind the car and `62 + 0.02 × |speed|` up, looking at a point 90 units ahead and 14 up.
 - It moves towards that spot by `1 − e^(−7·dt)` per frame, and the look-at point 1.6 times as fast. This doesn't depend on frame rate (the classic camera moved a fixed 15% per frame).
 - Field of view: 60° + min(14°, |speed| / 40) + 6° while boosting.
+- A view with `orbit: true` (the menu's 3D scene) gets the orbit camera instead (2.6a).
+
+### 2.6a The menu's 3D scene (plan Task 14, 2026-12-28)
+In the 3D view, six AI cars race on Oval Raceway behind the menu, under a dark gradient that keeps the buttons readable. How the menu starts and stops it is in [architecture.md §4a](architecture.md#4a-the-menus-3d-scene-d-009-plan-task-14). `[CODE]`
+- **The race:** [attract.js](../../src/game/attract.js) builds it with the game's own `buildRace`: mixed difficulty, no pickups, seed 1234, the next seed for each new race. It skips the countdown and runs at 60 steps a second. It only reads and steps its own race.
+- **Quality:** the same as a race would get: Auto uses the saved step (Low at step 5, otherwise Medium), and the photo art loads unless the quality is Low. Speed effects are off.
+- **Orbit camera** ([view3d.js:369-398](../../src/render/view3d.js#L369-L398)):
+  - It circles the leader at radius 260 and height 90, at an angle of `0.12 × seconds`, looking at the car, with a 55° field of view.
+  - When the lead changes, or a new race puts the car back on the grid, the centre glides to the new car instead of jumping (the offset shrinks by `e^(−2.5·t)`).
+  - **Buildings:** Oval Raceway's buildings are 136–233 units tall and stand beside the road, so at radius 260 and height 90 the camera often ended up against a wall or behind one. Now a building wall between the car and the camera pulls the camera in front of it, to 40 units short of the wall and no closer than 110. The test looks at the current angle and 0.25 rad ahead (`rayClearance`, [sceneryGeometry.js:112-134](../../src/render/sceneryGeometry.js#L112-L134), unit-tested). The camera moves in quickly and back out slowly.
+  - **Framing:** the view option `focus: { x: 0.72, y: 0.8 }` puts the leader low on the right with `setViewOffset`. Centred, it sat behind the mode cards.
+  - Screenshots on the real GPU, Medium: [menu-3d.png](../evidence/2026-12-27-screens/menu-3d.png) and [menu-3d-later.png](../evidence/2026-12-27-screens/menu-3d-later.png).
+- **Reduced motion:** with `prefers-reduced-motion: reduce` it draws one frame and stops.
+- **Warm-up** ([view3d.js:201-227](../../src/render/view3d.js#L201-L227)): before the first frame, `warmUp(race, view)` does three things:
+  - it makes the car models and starts compiling every material;
+  - it uploads the scene's textures, one per task;
+  - it waits for the shaders, which compile in the background where the browser offers `KHR_parallel_shader_compile`; without the extension it returns at once.
+  - It stops early, without an error, once the view is disposed.
+- **Measured** `[RUNTIME]`, 2026-12-28, the owner's Intel graphics (ANGLE Direct3D11), headless Chrome:
+  - **Before the warm-up:** the first frame of a new scene took 1.0-2.7 s (later frames 8-46 ms), and each return to the menu froze the page for 1.4-1.9 s in one block.
+  - **The parts at Medium:** building the view takes 0.2-0.5 s, and 18 photo textures of 1024² took 0.6-0.9 s together (25-66 ms each). Shader compiling was the rest.
+  - **With the warm-up:** the longest block per return was 0.24-0.49 s, and the others were about 50-60 ms.
+  - **Under SwiftShader (the smoke test):** a restart had blocked the page for about 17 s.
+- **Races don't use the warm-up yet.** Their first frame still compiles everything, behind the countdown ([known-issues.md](known-issues.md), KI-55).
 
 ### 2.7 Quality levels
-`QUALITY` ([view3d.js:8-12](../../src/render/view3d.js#L8-L12)). These five values are **everything** a level changes. `[CODE]`
+`QUALITY` ([view3d.js:12-19](../../src/render/view3d.js#L12-L19)). These five values are **everything** a level changes; `auto` is Medium under another name. `[CODE]`
 
-| Setting | Low | Medium (default) | High |
+| Setting | Low | Medium (and where Auto starts) | High |
 |---|---|---|---|
 | Pixel ratio cap | 0.75 | 1.25 | 2 |
 | Shadows | Off | 1024 × 1024 shadow map | 2048 × 2048 shadow map |
@@ -107,10 +169,28 @@ One perspective camera per followed car, near plane 2, far plane 20,000 ([view3d
 | Fog ends at (starts at 35% of this) | 3,500 units | 6,000 | 9,000 |
 | Trees drawn, at most | 250 | 1,500 | 5,000 |
 
-- Pixel ratio is the smaller of the screen's `devicePixelRatio` and the cap ([view3d.js:286-293](../../src/render/view3d.js#L286-L293)). Low draws below screen resolution even on a 1× display.
+- Pixel ratio is the smaller of the screen's `devicePixelRatio` and the cap, times Auto's resolution scale (1, or 0.75 from Auto's step 1) ([view3d.js:266-273](../../src/render/view3d.js#L266-L273)). Low draws below screen resolution even on a 1× display.
 - Geometry, materials, textures, lights (apart from shadows), the far plane and the scene contents are the same at every level.
 - The tree cap takes the first trees in the file, not the nearest. On the bundled maps only Low changes anything: the two city maps have 467 trees, so Low draws 250. The others have at most 155 (maps rebuilt with wider roads on 2026-12-27).
-- The player picks the level. It is not chosen automatically.
+
+#### Auto (the default since 2026-12-27; it steps since plan Task 13, 2026-12-28)
+- **Start** ([session.js:67-83](../../src/game/session.js#L67-L83)): the step saved on this device (`settings.autoStep`). The first time: Medium (step 0) on a desktop, Low (step 5) on a touch-first device (`pointer: coarse`). `[CODE]`
+- **When it steps** ([autoQuality.js](../../src/render/autoQuality.js)): while racing and not paused, the session adds up the real time between frames ([session.js:175-186](../../src/game/session.js#L175-L186)). After every 3 s of frames, if the average frame took more than 22 ms (under about 45 fps) **not counting the time hand tracking spent on the page's main thread**, Auto takes one step down. Every hand tracker on the page adds its detection time to one total (`trackingTime`, [handTracker.js:7-8](../../src/input/hands/handTracker.js#L7-L8)); lowering the graphics can't make that part faster (owner decision D-010, 2026-12-28). Frames over 250 ms (a tab switch, a hitch) are left out; the countdown, the results and pausing start the window again. It never steps back up. `[CODE]`
+- **What each step gives up** (`LADDER`, `stepSettings`; applied by `View3D.applyStep`, [view3d.js:242-264](../../src/render/view3d.js#L242-L264)):
+
+| Step | Gives up | When |
+|---|---|---|
+| 1 | Resolution: 0.75 × the pixel ratio | At once |
+| 2 | The speed effect (plan Task 15; nothing yet) | At once |
+| 3 | Bloom (plan Task 15; nothing yet) | At once |
+| 4 | Shadows: the sun stops casting, its shadow map is freed and every material is rebuilt without shadows | At once |
+| 5 | Everything: Low, the code-made look | From the next race |
+
+- Each step is saved at once and shown as a notice: "Graphics lowered for smoother play" (steps 1–4) or "Graphics will use Low from the next race" ([session.js:208-214](../../src/game/session.js#L208-L214)). `[CODE]`
+- The saved step stays until the saved data is deleted in Settings ("Delete saved settings, ghosts and custom maps"). Picking another level by hand doesn't reset it; picking Auto again starts from it. `[CODE]`
+- A device that draws fewer than 4 frames a second never steps down, because every frame is over the 250 ms hitch limit (KI-54). That is also why Auto never steps in the smoke test under software rendering. `[CODE]` `[RUNTIME]`
+- `?perfStep=N` in the page address (0–5, for `scripts/perf.mjs`) forces a step in every 3D race and turns the stepping off ([app.js:35-40](../../src/game/app.js#L35-L40)). `[CODE]`
+- **On the owner's PC with hand tracking on** (2026-12-28): the tracker holds the frame rate near 20–34 fps whatever the graphics level. Before D-010, Auto counted that time and walked down to Low with no gain; since D-010 it stays on the full photo look (step 0, about 20–21 fps with the fake camera, close to the 22–24 fps Low gives). See [../running-and-testing.md §4d-3](../running-and-testing.md#4d-3-auto-quality-on-this-pc-2026-12-28-plan-task-13). Detection on the GPU may also wait for the graphics, so a little of the graphics' cost can hide inside the tracker's time. `[RUNTIME]`
 
 ### 2.8 Split screen
 
@@ -118,11 +198,11 @@ One perspective camera per followed car, near plane 2, far plane 20,000 ([view3d
 
 *Two keyboard players on Serpentine, 3D view, headless Chrome 159, 1280×720, 2026-12-23, smoke test. Side-by-side views, one HUD per view, the minimap at the top centre.* `[RUNTIME]`
 
-- `splitRects` ([session.js:17-21](../../src/game/session.js#L17-L21)): side by side when the screen is at least 1.2 times as wide as it is tall, otherwise one above the other, with a 2-pixel gap.
-- `View3D` draws the scene once per player into that player's rectangle, using `setViewport` and `setScissor` (the scissor test is on only with more than one view) and each player's own camera ([view3d.js:338-356](../../src/render/view3d.js#L338-L356)).
+- `splitRects` ([session.js:20-24](../../src/game/session.js#L20-L24)): side by side when the screen is at least 1.2 times as wide as it is tall, otherwise one above the other, with a 2-pixel gap.
+- `View3D` draws the scene once per player into that player's rectangle, using `setViewport` and `setScissor` (the scissor test is on only with more than one view) and each player's own camera ([view3d.js:426-444](../../src/render/view3d.js#L426-L444)).
 - The sun moves over each player's car before their view is drawn. three.js redraws the shadow map on every render call by default, so shadows are drawn twice per frame in split screen. `[CODE]`
 - `View2D` clips each view to its rectangle on the same canvas.
-- Mirror AR is not offered in split screen ([app.js:196](../../src/game/app.js#L196)).
+- Mirror AR is not offered in split screen ([app.js:236](../../src/game/app.js#L236)).
 - Until 2026-12-27, at 1280×720 the top-centre minimap covered the second player's name label (visible in the screenshot above). Since D-009 the minimap sits at the top right of the first player's view and the name labels are clear of it (section 5).
 
 ### 2.9 Mirror AR
@@ -132,20 +212,20 @@ Provisional (P-008: "option A, mirror AR"). It is **not** WebXR: the 3D scene is
 
 *Mirror AR on Oval Raceway, headless Chrome 159 with Chrome's fake camera (the green background is the fake video, stretched to cover the screen), 2026-12-23, smoke test. The road, barriers, start line and cars are drawn over the camera image. The fake video shows no hands, so the "Hands lost" pause dialog is on screen (see [controls.md](controls.md)).* `[RUNTIME]`
 
-**When it is used** ([app.js:437](../../src/game/app.js#L437)): the "Mirror AR" box is ticked, the view is 3D, there is exactly one local player, that player steers with hands, and the hand tracker has a camera video. If any condition fails, the race runs without AR and without a notice. `[CODE]`
+**When it is used** ([app.js:477](../../src/game/app.js#L477)): the "Mirror AR" box is ticked, the view is 3D, there is exactly one local player, that player steers with hands, and the hand tracker has a camera video. If any condition fails, the race runs without AR and without a notice. `[CODE]`
 
 **How it works:**
-- The tracker's `<video>` element is moved into `#ar-layer`, behind the race canvas, stretched to cover the screen and mirrored with CSS `scaleX(-1)` ([app.js:438-447](../../src/game/app.js#L438-L447), [app.css:65-67](../../styles/app.css#L65-L67), [index.html:96-100](../../index.html#L96-L100)).
+- The tracker's `<video>` element is moved into `#ar-layer`, behind the race canvas, stretched to cover the screen and mirrored with CSS `scaleX(-1)` ([app.js:478-487](../../src/game/app.js#L478-L487), [app.css:65-67](../../styles/app.css#L65-L67), [index.html:96-100](../../index.html#L96-L100)).
 - `View3D` is created with `ar: true`: a transparent canvas and clear colour; no sky, fog, ground, buildings, trees or gantries. Roads, dashes, barriers, start lines, cars and pickups are drawn.
-- Hand landmarks are drawn each frame on `#ar-hands`, a canvas above the 3D view, without the video ([session.js:161](../../src/game/session.js#L161)). Its size is set from the window once, when the race starts, and isn't updated on resize. `[CODE]`
-- The HUD's small hand preview is turned off in AR ([session.js:78](../../src/game/session.js#L78)).
+- Hand landmarks are drawn each frame on `#ar-hands`, a canvas above the 3D view, without the video ([session.js:196](../../src/game/session.js#L196)). Its size is set from the window once, when the race starts, and isn't updated on resize. `[CODE]`
+- The HUD's small hand preview is turned off in AR ([session.js:101](../../src/game/session.js#L101)).
 
 Hand tracking itself is described in [controls.md](controls.md).
 
 ### 2.10 WebGL detection and fallback
-- `webglAvailable()` tries a `webgl2` and then a `webgl` context on a throwaway canvas ([view3d.js:14-21](../../src/render/view3d.js#L14-L21)).
+- `webglAvailable()` tries a `webgl2` and then a `webgl` context on a throwaway canvas, and releases that context at once with `WEBGL_lose_context` ([view3d.js:27-37](../../src/render/view3d.js#L27-L37)). Browsers keep only about 16 contexts alive, and the menu checks each time it is shown (plan Task 14).
 - If that fails, or `View3D` throws, the 2D view takes over (section 1).
-- `dispose()` frees geometries, materials, textures and the renderer when a race ends, then calls `forceContextLoss()` to release the WebGL context ([view3d.js:387-396](../../src/render/view3d.js#L387-L396)). Each race makes a new context on a new canvas, so without that release old contexts would pile up until garbage collection. `[CODE]`
+- `dispose()` frees geometries, materials, textures and the renderer when a race ends, then calls `forceContextLoss()` to release the WebGL context ([view3d.js:391-406](../../src/render/view3d.js#L391-L406)). Each race makes a new context on a new canvas, so without that release old contexts would pile up until garbage collection. `[CODE]`
 
 ### 2.11 Cost
 - `[RUNTIME]` City Circuit with 5 AI cars rendered with **about 175 draw calls and about 132,000 triangles** per frame, under SwiftShader software rendering, in headless Chrome. The quality level was the default (Medium) `[INFERRED]`.
@@ -189,8 +269,8 @@ Hand tracking itself is described in [controls.md](controls.md).
 
 Where and when:
 - The minimap canvas is 220 × 160 pixels, shown at 180 × 130, 85% opaque, at the **top right** of the first view; in split screen 150 × 108 at the top right of the left (or top) view ([app.css:210-223](../../styles/app.css#L210-L223)). `Hud.layout()` sets its position from that view's rectangle ([hud.js:73-80](../../src/ui/hud.js#L73-L80); side by side it keeps 34 px from the middle so the pause button stays clear). Until 2026-12-27 it was at the bottom centre, over the road.
-- It is redrawn every third frame ([session.js:157](../../src/game/session.js#L157)).
-- With the 3D view, a separate `View2D` with an empty world exists only to draw the minimap ([session.js:77](../../src/game/session.js#L77)).
+- It is redrawn every third frame ([session.js:192](../../src/game/session.js#L192)).
+- With the 3D view, a separate `View2D` with an empty world exists only to draw the minimap ([session.js:100](../../src/game/session.js#L100)).
 
 ## 5. HUD
 `Hud` ([src/ui/hud.js](../../src/ui/hud.js)) builds one HTML overlay per local player and places it over that player's view rectangle ([hud.js:68-81](../../src/ui/hud.js#L68-L81)). Styles: [app.css:173-225](../../styles/app.css#L173-L225). `[CODE]`
@@ -211,14 +291,14 @@ Layout since 2026-12-27 (D-009): race information at the top left, the minimap a
 | Speed | km/h, computed as \|speed\| × 0.36 (10 units per metre), with a bar under it filled to \|speed\| ÷ the car's top speed (`CAR.maxSpeed`, passed in by the session), at most 100% |
 | Item | The held item's icon and name in a framed box; an empty dashed frame marked "ITEM" when there is none |
 | Big message | Countdown "3", "2", "1", then "GO!" (also for the first second of racing); "1st place" and so on when finished; "WRONG WAY" after more than 1 s the wrong way ([hud.js:120-140](../../src/ui/hud.js#L120-L140)). The countdown is drawn at 96 to 160 px depending on the window height |
-| Short messages | Lap time, "Got … ! Pinch / Press item to use", "Shield blocked a flash", "Back on track", "FLASHED!" ([session.js:215-232](../../src/game/session.js#L215-L232)) |
+| Short messages | Lap time, "Got … ! Pinch / Press item to use", "Shield blocked a flash", "Back on track", "FLASHED!" ([session.js:258-275](../../src/game/session.js#L258-L275)) |
 | Effect line | BOOST, SHIELD or FLASHED! |
 | Hand status | Only for hand-steered players: ✋ and the tracking quality, with a green, amber or red edge; "hands lost: show your hands" after a long loss |
 | Hand preview | Small camera picture with the tracked hands, for hand players when the setting is on, not in AR |
 | Flash white-out | A white layer whose opacity follows the Flash effect, updated every frame ([hud.js:103](../../src/ui/hud.js#L103)) |
 
 - Text is rewritten at most every 66 ms, about 15 times a second ([hud.js:98-99](../../src/ui/hud.js#L98-L99)). The speed number and bar are built once and only their text and width change.
-- There is no live leaderboard; the full results table appears after the race ([app.js:489-530](../../src/game/app.js#L489-L530)).
+- There is no live leaderboard; the full results table appears after the race ([app.js:505-547](../../src/game/app.js#L505-L547)).
 - In split screen the HUD container gets the `split` class, which makes every panel smaller ([hud.js:59](../../src/ui/hud.js#L59)).
 - The pause button, the pause and "Hands lost" dialog and notices are part of `index.html` and `app.js`, not `Hud`.
 
@@ -226,15 +306,15 @@ Layout since 2026-12-27 (D-009): race information at the top left, the minimap a
 [src/audio/sound.js](../../src/audio/sound.js) synthesises every sound with the Web Audio API. There are no sound files. `[CODE]`
 
 ### 6.1 The user-gesture unlock
-- The app makes one `Sound` object ([app.js:52-55](../../src/game/app.js#L52-L55)). It creates the `AudioContext` on the first `pointerdown` or `keydown` anywhere on the page, and resumes it if the browser suspended it ([sound.js:11-22](../../src/audio/sound.js#L11-L22)).
+- The app makes one `Sound` object ([app.js:54-57](../../src/game/app.js#L54-L57)). It creates the `AudioContext` on the first `pointerdown` or `keydown` anywhere on the page, and resumes it if the browser suspended it ([sound.js:11-22](../../src/audio/sound.js#L11-L22)).
 - Until then every sound call does nothing. Starting a race takes a click or a key press, so audio should be unlocked before the countdown. `[INFERRED]`
-- One context for the whole session, with a master gain set by the Volume setting (default 0.7; [app.js:786](../../src/game/app.js#L786)).
+- One context for the whole session, with a master gain set by the Volume setting (default 0.7; [app.js:803](../../src/game/app.js#L803)).
 
 ### 6.2 Sounds
 
 | Sound | When | How it's made |
 |---|---|---|
-| Engine | Every frame, one per local car ([session.js:162-166](../../src/game/session.js#L162-L166)) | A sawtooth and a square wave an octave lower, through a low-pass filter. Pitch `45 + 70 × gear + 40 × r` Hz, where `r` = speed ÷ top speed (up to 1.4) and `gear` restarts at r = 0.35 and 0.7, so the pitch rises and drops like gear changes. Filter `400 + 900 × throttle + 600 × r` Hz. Volume `0.05 + 0.05 × throttle + 0.05 × r`, × 0.6 with two local players. ([sound.js:34-71](../../src/audio/sound.js#L34-L71)) |
+| Engine | Every frame, one per local car ([session.js:197-201](../../src/game/session.js#L197-L201)) | A sawtooth and a square wave an octave lower, through a low-pass filter. Pitch `45 + 70 × gear + 40 × r` Hz, where `r` = speed ÷ top speed (up to 1.4) and `gear` restarts at r = 0.35 and 0.7, so the pitch rises and drops like gear changes. Filter `400 + 900 × throttle + 600 × r` Hz. Volume `0.05 + 0.05 × throttle + 0.05 × r`, × 0.6 with two local players. ([sound.js:34-71](../../src/audio/sound.js#L34-L71)) |
 | Countdown | Countdown step | Square wave 440 Hz, 0.18 s |
 | Go | Race starts | Square wave 880 Hz, 0.45 s |
 | Pickup | A local car takes a box | Triangle wave 660 Hz sliding up, 0.12 s |
@@ -249,9 +329,9 @@ Layout since 2026-12-27 (D-009): race information at the top left, the minimap a
 | Respawn | A local car is put back on the track | Sine 300 Hz sliding up |
 
 Source: `event()` ([sound.js:125-165](../../src/audio/sound.js#L125-L165)), `tone()` and `noise()` ([sound.js:86-122](../../src/audio/sound.js#L86-L122)).
-- "Local" means the event involves a car driven on this device ([session.js:216-219](../../src/game/session.js#L216-L219)). Online guests play the events the host forwards ([multiplayer.md](multiplayer.md)).
+- "Local" means the event involves a car driven on this device ([session.js:259-262](../../src/game/session.js#L259-L262)). Online guests play the events the host forwards ([multiplayer.md](multiplayer.md)).
 - The race emits a countdown event on its first step ("3") and whenever the number changes ("2", "1"), then the Go event ([race.js:62-72](../../src/sim/race.js#L62-L72)). So the countdown is three beeps and the Go tone. `[CODE]`
-- Engines stop when the race ends ([session.js:318-326](../../src/game/session.js#L318-L326)).
+- Engines stop when the race ends ([session.js:361-369](../../src/game/session.js#L361-L369)).
 
 **Not verified by ear** `[UNKNOWN]`. Headless test runs don't check audio, and nobody has listened to these sounds.
 
@@ -269,11 +349,11 @@ The plan is [../blueprint/realistic-graphics.md](../blueprint/realistic-graphics
 | Buildings with facades and roofs | Window facade texture, 6 tints, flat roofs | Pitched roofs, varied architecture, detail |
 | Trees as repeated models | Instanced low-poly trees | Detailed or varied models |
 | Every car fully modelled | Yes: procedural box cars with steering and spinning wheels, lights, boost and shield effects | glTF models; any car detail beyond boxes |
-| Sun with shadow maps, sky or HDR map, fog | Sun and sky light, PCF shadow maps on Medium and High, flat sky colour, fog | HDR environment, sky dome, time of day |
+| Sun with shadow maps, sky or HDR map, fog | Sun and sky light, PCF shadow maps on Medium and High, fog; with the photo art (2.1a, 2026-12-27) an HDR sky photo as background and environment light, Day or Sunset | Sunset sun direction and lit windows (plan Task 16) |
 | G2: physically based materials, tone mapping, antialiasing, bloom, particles | `MeshStandardMaterial` (physically based), ACES tone mapping, multisampling | Bloom, particles (only a boost flame cone), skid marks, sparks |
 | G3: culling, level of detail, instancing, compressed textures, streaming | three.js per-object culling (coarse, section 2.11), instanced trees | Level of detail, compressed textures, streaming of large maps |
 | G4: WebXR AR | Mirror AR instead (section 2.9, P-008) | WebXR |
-| Asset licences in provenance | No outside art: all textures and models are generated in code. three.js is MIT-licensed ([../provenance.md](../provenance.md)). | |
+| Asset licences in provenance | CC0 photo art (sky photos and materials) from Poly Haven since 2026-12-27, each file listed with its source and SHA-256 in [../provenance.md](../provenance.md); all models are still made in code. three.js is MIT-licensed. | |
 | Test criteria (frame rate, load time, memory, screenshot comparison) | Headless screenshots and one draw-call count under SwiftShader (section 8) | None of the plan's targets were measured. |
 
 ## 8. What was verified
@@ -286,8 +366,14 @@ The plan is [../blueprint/realistic-graphics.md](../blueprint/realistic-graphics
 - The map editor test drive ran in the 3D view (see [maps-and-editor.md](maps-and-editor.md#10-tests-and-verification)).
 - `npm test` passed 42 of 42 tests. None of them covers rendering or audio.
 
+`[RUNTIME]`, 2026-12-27 (plan Task 10), smoke test under SwiftShader:
+- A Medium 3D race loads the photo art from this server only (20 requests to `vendor/assets/`, none elsewhere), uses the sky as background and environment, and logs no errors. Screenshot `race-3d-art.png`.
+- With every art file blocked, or only the asphalt normal map, the race uses the code-made look (no environment map), logs the "HGRC art missing" warning and no errors; the set-up screen shows the missing-files note.
+- Drawing 30 frames while paused leaves the race state unchanged (the view doesn't write to the race).
+- Frame rates on this PC's real GPU: [running-and-testing.md section 4d](../running-and-testing.md).
+
 Not verified:
-- Real GPUs, and frame rates on players' hardware `[UNKNOWN]`. SwiftShader is a software renderer, so its speed says nothing about real devices.
+- Real GPUs other than this PC's Intel, and frame rates on players' hardware `[UNKNOWN]`. SwiftShader is a software renderer, so its speed says nothing about real devices.
 - How each quality level looks or performs; only the default was captured `[UNKNOWN]`.
 - Audio, by ear `[UNKNOWN]`.
 - The WebGL-missing fallback, on a real browser without WebGL `[UNKNOWN]`.

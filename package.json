@@ -10,6 +10,7 @@
     "vendor": "node scripts/vendor.mjs",
     "maps": "node scripts/build-maps.mjs",
     "smoke": "node scripts/smoke.mjs",
+    "perf": "node scripts/perf.mjs",
     "docs:check": "node scripts/check-links.mjs"
   },
   "engines": {

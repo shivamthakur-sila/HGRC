@@ -1,0 +1,228 @@
+{
+  "date": "2026-12-28",
+  "what": "plan Task 13: where Auto quality settles, and step 4 against Low, with hand tracking on",
+  "gpu": "ANGLE (Intel, Intel(R) Graphics (0x0000A7AC) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "chrome": "159.0.8154.113 (headless, real GPU)",
+  "setup": "scripts/perf.mjs: City Circuit, 3D, player + 5 AI, keyboard driving, hand tracking on Chrome fake camera (no hands: palm detection every frame, the tracker worst case), 1280x720",
+  "autoRaces": {
+    "command": "node scripts/perf.mjs --levels auto,auto,auto --map city-circuit --ai 5 --seconds 30",
+    "trackerOnlyMenu": {
+      "fps": 27,
+      "p95ms": 50.1,
+      "frames": 136,
+      "trackerFps": 27.6,
+      "detectMs": 39.5,
+      "delegate": "GPU"
+    },
+    "races": [
+      {
+        "fps": 20.3,
+        "p95ms": 66.6,
+        "frames": 608,
+        "trackerFps": 21.9,
+        "detectMs": 35.5,
+        "view": "3d",
+        "art": true,
+        "step": 4,
+        "autoStep": 5
+      },
+      {
+        "fps": 24.1,
+        "p95ms": 50.3,
+        "frames": 723,
+        "trackerFps": 24.6,
+        "detectMs": 38.4,
+        "view": "3d",
+        "art": false,
+        "step": 0,
+        "autoStep": 5
+      },
+      {
+        "fps": 23.8,
+        "p95ms": 50.3,
+        "frames": 714,
+        "trackerFps": 24.2,
+        "detectMs": 38.2,
+        "view": "3d",
+        "art": false,
+        "step": 0,
+        "autoStep": 5
+      }
+    ]
+  },
+  "stepFourAgainstLow": {
+    "commands": [
+      "node scripts/perf.mjs --levels medium --query perfStep=4 --map city-circuit --ai 5 --seconds 20",
+      "node scripts/perf.mjs --levels low --map city-circuit --ai 5 --seconds 20"
+    ],
+    "order": "alternating, run 1 then run 2",
+    "runs": [
+      {
+        "run": 1,
+        "look": "medium, perfStep=4 (shadows off, 0.75 resolution, photo art)",
+        "trackerOnlyMenu": {
+          "fps": 24.3,
+          "p95ms": 50.1,
+          "frames": 122,
+          "trackerFps": 25.4,
+          "detectMs": 37.1,
+          "delegate": "GPU"
+        },
+        "race": {
+          "fps": 34.1,
+          "p95ms": 50.1,
+          "frames": 684,
+          "trackerFps": 33.2,
+          "detectMs": 25.5,
+          "view": "3d",
+          "art": true,
+          "step": 4,
+          "autoStep": null
+        }
+      },
+      {
+        "run": 1,
+        "look": "low (code-made look)",
+        "trackerOnlyMenu": {
+          "fps": 31.6,
+          "p95ms": 49.9,
+          "frames": 159,
+          "trackerFps": 32,
+          "detectMs": 35.5,
+          "delegate": "GPU"
+        },
+        "race": {
+          "fps": 21.9,
+          "p95ms": 52.5,
+          "frames": 438,
+          "trackerFps": 21.6,
+          "detectMs": 40.6,
+          "view": "3d",
+          "art": false,
+          "step": 0,
+          "autoStep": null
+        }
+      },
+      {
+        "run": 2,
+        "look": "medium, perfStep=4 (shadows off, 0.75 resolution, photo art)",
+        "trackerOnlyMenu": {
+          "fps": 24.8,
+          "p95ms": 50.2,
+          "frames": 125,
+          "trackerFps": 25.6,
+          "detectMs": 37.2,
+          "delegate": "GPU"
+        },
+        "race": {
+          "fps": 23,
+          "p95ms": 51.8,
+          "frames": 460,
+          "trackerFps": 23,
+          "detectMs": 36.7,
+          "view": "3d",
+          "art": true,
+          "step": 4,
+          "autoStep": null
+        }
+      },
+      {
+        "run": 2,
+        "look": "low (code-made look)",
+        "trackerOnlyMenu": {
+          "fps": 26,
+          "p95ms": 50.2,
+          "frames": 130,
+          "trackerFps": 26,
+          "detectMs": 35.2,
+          "delegate": "GPU"
+        },
+        "race": {
+          "fps": 23.8,
+          "p95ms": 50.3,
+          "frames": 476,
+          "trackerFps": 23.2,
+          "detectMs": 40,
+          "view": "3d",
+          "art": false,
+          "step": 0,
+          "autoStep": null
+        }
+      }
+    ]
+  },
+  "afterOwnerDecisionD010": {
+    "what": "Auto leaves out the time hand tracking spends on the main thread (owner decision D-010, 2026-12-28)",
+    "command": "node scripts/perf.mjs --levels auto,auto --map city-circuit --ai 5 --seconds 30",
+    "firstAttempt": {
+      "note": "counted only the race session's own tracker; perf.mjs runs a separate tracker (the race is driven by keyboard), so nothing was left out and Auto still went to Low",
+      "trackerOnlyMenu": {
+        "fps": 25.8,
+        "p95ms": 50.2,
+        "frames": 129,
+        "trackerFps": 26,
+        "detectMs": 39.6,
+        "delegate": "GPU"
+      },
+      "races": [
+        {
+          "fps": 19.3,
+          "p95ms": 50.7,
+          "frames": 580,
+          "trackerFps": 21.3,
+          "detectMs": 36.9,
+          "view": "3d",
+          "art": true,
+          "step": 4,
+          "autoStep": 5
+        },
+        {
+          "fps": 22.6,
+          "p95ms": 50.6,
+          "frames": 678,
+          "trackerFps": 23,
+          "detectMs": 38.3,
+          "view": "3d",
+          "art": false,
+          "step": 0,
+          "autoStep": 5
+        }
+      ]
+    },
+    "final": {
+      "note": "counts the time of every hand tracker on the page",
+      "trackerOnlyMenu": {
+        "fps": 25.3,
+        "p95ms": 50.1,
+        "frames": 127,
+        "trackerFps": 25.2,
+        "detectMs": 38.7,
+        "delegate": "GPU"
+      },
+      "races": [
+        {
+          "fps": 21.4,
+          "p95ms": 50.9,
+          "frames": 644,
+          "trackerFps": 21.8,
+          "detectMs": 39.9,
+          "view": "3d",
+          "art": true,
+          "step": 0,
+          "autoStep": null
+        },
+        {
+          "fps": 20.4,
+          "p95ms": 66.7,
+          "frames": 614,
+          "trackerFps": 20.9,
+          "detectMs": 42,
+          "view": "3d",
+          "art": true,
+          "step": 0,
+          "autoStep": null
+        }
+      ]
+    }
+  }
+}
