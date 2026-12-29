@@ -1,6 +1,6 @@
 # Current AI
 
-> Status: describes the **new-app code as of 2026-12-28** on branch `hand-steering-build`, after the visual overhaul (D-009). It is committed locally and not pushed. It was first written for the code of 2026-12-23 (parent commit `f8ca25b`). Line references point at the code as of 2026-12-28. Re-check them after any change: `npm run docs:check` catches anchors past the end of a file, not anchors that have shifted. The classic app's AI (sensor rays, on/off network, the "right-hand rule" brain, the training page) is in [../classic/ai.md](../classic/ai.md). The plan is Phase 3 of [../blueprint/blueprint.md](../blueprint/blueprint.md).
+> Status: describes the **new-app code as of 2026-12-29** on branch `hand-steering-build`, after the visual overhaul (D-009) and the speed and steering changes (D-011). It is committed locally and not pushed yet (D-012). It was first written for the code of 2026-12-23 (parent commit `f8ca25b`). Line references point at the code as of 2026-12-29. Re-check them after any change: `npm run docs:check` catches anchors past the end of a file, not anchors that have shifted. The classic app's AI (sensor rays, on/off network, the "right-hand rule" brain, the training page) is in [../classic/ai.md](../classic/ai.md). The plan is Phase 3 of [../blueprint/blueprint.md](../blueprint/blueprint.md).
 > Runtime evidence comes from 2026-12-23: Windows 11, Node 24 (`npm test`) and headless Chrome 159 (AI-only races). See [../running-and-testing.md](../running-and-testing.md).
 
 ## Summary
@@ -15,26 +15,26 @@
 - The racing-line AI, the 0–7 opponent range (P-007) and the pickups (P-015) are **provisional** choices. See [../decisions.md](../decisions.md).
 
 ## 1. Where the AI runs `[CODE]`
-- **Every step:** on every fixed 1/60 s step, `GameSession` asks each AI driver for an input with `decide(car, race)`, then calls `race.step()` ([session.js:227-230](../../src/game/session.js#L227-L230)).
+- **Every step:** on every fixed 1/60 s step, `GameSession` asks each AI driver for an input with `decide(car, race)`, then calls `race.step()` ([session.js:231-234](../../src/game/session.js#L231-L234)).
 - **Creation:** `buildRace()` makes one driver per AI entrant ([raceSetup.js:24-35](../../src/game/raceSetup.js#L24-L35)). Level `'classic'` gets a `NeuralDriver`; any other level gets an `AIDriver`.
-- **Randomness:** all `AIDriver`s in a race share one random generator. Its seed is the race seed XOR `0x5bd1e995`, and the race seed is fresh for each race ([app.js:489-493](../../src/game/app.js#L489-L493), [raceSetup.js:28](../../src/game/raceSetup.js#L28)). The same seed and the same inputs give the same race; the determinism test checks this.
-- **Online:** only the host runs AI drivers. Clients see AI cars through the host's snapshots. When a remote player leaves, a Medium `AIDriver` drives their car ([session.js:354-357](../../src/game/session.js#L354-L357)). See [multiplayer.md](multiplayer.md).
+- **Randomness:** all `AIDriver`s in a race share one random generator. Its seed is the race seed XOR `0x5bd1e995`, and the race seed is fresh for each race ([app.js:525-529](../../src/game/app.js#L525-L529), [raceSetup.js:28](../../src/game/raceSetup.js#L28)). The same seed and the same inputs give the same race; the determinism test checks this.
+- **Online:** only the host runs AI drivers. Clients see AI cars through the host's snapshots. When a remote player leaves, a Medium `AIDriver` drives their car ([session.js:358-361](../../src/game/session.js#L358-L361)). See [multiplayer.md](multiplayer.md).
 
 ## 2. Setting up opponents ([app.js](../../src/game/app.js)) `[CODE]`
 
 | Setup option | Values | Default | Source |
 |---|---|---|---|
-| Opponents | 0–7 racing against AI; 0–6 in split screen; 0–4 online, and at most 7 minus the connected friends | 5 | [app.js:255-259](../../src/game/app.js#L255-L259), [app.js:799](../../src/game/app.js#L799), [storage.js:15](../../src/game/storage.js#L15) |
+| Opponents | 0–7 racing against AI; 0–6 in split screen; 0–4 online, and at most 7 minus the connected friends | 5 | [app.js:256-260](../../src/game/app.js#L256-L260), [app.js:836](../../src/game/app.js#L836), [storage.js:15](../../src/game/storage.js#L15) |
 | AI level | Easy, Medium, Hard, Mixed | Medium | [index.html:47-48](../../index.html#L47-L48), [storage.js:16](../../src/game/storage.js#L16) |
-| Add the classic neural-network car (experimental) | on / off | off | [index.html:49](../../index.html#L49), [storage.js:17](../../src/game/storage.js#L17) |
+| Add the classic neural-network car (experimental) | on / off | off | [index.html:51](../../index.html#L51), [storage.js:17](../../src/game/storage.js#L17) |
 
-- These options are hidden in time trials, which have no AI ([app.js:275](../../src/game/app.js#L275)).
+- These options are hidden in time trials, which have no AI ([app.js:278](../../src/game/app.js#L278)).
 - **Names and colours** ([raceSetup.js:10-11](../../src/game/raceSetup.js#L10-L11), [raceSetup.js:13-22](../../src/game/raceSetup.js#L13-L22)):
   - Names, in order: Nova, Bolt, Kestrel, Juniper, Rook, Sable, Vega, Pico, Orbit, Dash. Ids are `ai1`, `ai2` and so on.
   - Colours come from an 8-entry list, starting `#e8402a` (red), `#2a7de8` (blue), `#2ec27e` (green).
 - **Mixed** gives Easy, Medium and Hard in turn: `ai1` Easy, `ai2` Medium, `ai3` Hard, `ai4` Easy, and so on.
-- **Grid order:** AI cars first (`ai1` on pole), then the classic car, then the human players at the back ([app.js:507](../../src/game/app.js#L507)).
-- **Classic car:** id `nn`, name "Classic NN", colour `#08f`. It comes on top of the opponent count. Online it is always off ([app.js:799](../../src/game/app.js#L799)).
+- **Grid order:** AI cars first (`ai1` on pole), then the classic car, then the human players at the back ([app.js:543](../../src/game/app.js#L543)).
+- **Classic car:** id `nn`, name "Classic NN", colour `#08f`. It comes on top of the opponent count. Online it is always off ([app.js:836](../../src/game/app.js#L836)).
 
 ## 3. Track data the AI uses ([track.js](../../src/maps/track.js)) `[CODE]`
 - **Centreline:** resampled every 10 units or so (`SAMPLE_STEP`), with a tangent at each sample ([track.js:70-101](../../src/maps/track.js#L70-L101)).
@@ -73,13 +73,13 @@ What the parameters mean, with values worked out from the car constants in [cont
 
 The level changes only what the driver asks for. The car itself is the same for every level and for the players. `[CODE]`
 
-### 4.2 Steering: pure pursuit ([driver.js:70-103](../../src/ai/driver.js#L70-L103)) `[CODE]`
+### 4.2 Steering: pure pursuit ([driver.js:72-105](../../src/ai/driver.js#L72-L105)) `[CODE]`
 1. **Lookahead:** `70 + 0.32 × |speed|` units along the centreline from the car's position. That's 70 units at rest and about 204 at top speed.
 2. **Target:** the racing-line point at that distance, moved sideways by the current overtaking offset (section 4.4), then kept within `maxDev` of the centreline.
 3. **Car frame:** the target's sideways distance `lx` (positive = right), forward distance `ly`, and squared distance `ld²`.
 4. **Steering:**
    - Target behind (`ly < 0`) and speed below 60: full lock towards the target's side.
-   - Otherwise, pure pursuit: the curve through the target has curvature `κ = 2 × lx / ld²`. The wanted turn rate is `max(0.2, |v|) × κ`. `steer` = wanted turn rate ÷ `max(0.3, maxYawRate(max(|v|, 40)))`, the car's real turn-rate limit at that speed ([car.js:66-70](../../src/sim/car.js#L66-L70)). That limit uses full grip, not the level's grip.
+   - Otherwise, pure pursuit: the curve through the target has curvature `κ = 2 × lx / ld²`. The wanted turn rate is `max(0.2, |v|) × κ`. `steer` = wanted turn rate ÷ `max(0.3, maxYawRate(max(|v|, 40)))`, the car's real turn-rate limit at that speed ([car.js:77-81](../../src/sim/car.js#L77-L81)). That limit uses full grip, not the level's grip.
 5. **Reversing** flips the sign.
 6. **Additions:**
    - A weave: `sin(φ) × sin(0.37 φ) × noise`, where `φ` starts at a random value and grows by 1.7 per second.
@@ -87,14 +87,14 @@ The level changes only what the driver asks for. The car itself is the same for 
    - While flashed: `sin(5 φ) × 0.3`.
 7. **Clamp** to −1..1.
 
-### 4.3 Speed ([driver.js:105-126](../../src/ai/driver.js#L105-L126)) `[CODE]`
+### 4.3 Speed ([driver.js:107-128](../../src/ai/driver.js#L107-L128)) `[CODE]`
 - **Target speed:** the lowest profile speed over the next `ceil((0.15 × |v| + 20) / step)` samples, starting at the car's current sample. That's about 0.15 s of travel plus 20 units.
 - **Adjustments:** the target is multiplied by the rubber-band factor (section 5), and by 0.95 while the driver is more than 20 units off its racing line (overtaking).
 - **Too fast** (`|v| > target + 12`): brake `clamp((|v| − target) / 80, 0.15, 1)`, no throttle.
 - **Otherwise:** throttle `clamp((target − |v|) / 35 + 0.35, 0, 1)`.
-- **Reversing out:** below 40 units/s with the target behind, the driver sets throttle 0 and brake 1 and flips the steering. AI inputs carry no `allowReverse`, so braking from a stop reverses ([car.js:94-100](../../src/sim/car.js#L94-L100)).
+- **Reversing out:** below 40 units/s with the target behind, the driver sets throttle 0 and brake 1 and flips the steering. AI inputs carry no `allowReverse`, so braking from a stop reverses ([car.js:105-111](../../src/sim/car.js#L105-L111)).
 
-### 4.4 Traffic and overtaking ([driver.js:44-61](../../src/ai/driver.js#L44-L61)) `[CODE]`
+### 4.4 Traffic and overtaking ([driver.js:46-63](../../src/ai/driver.js#L46-L63)) `[CODE]`
 - **Blocker:** the nearest other car that is 0–140 units of progress ahead and within 42 units sideways. Time-trial ghosts and cars in the 2 s after a respawn are ignored.
 - **Passing:** with a blocker, the driver aims 45 units beside it, on the side the AI is already on. The aim is kept within ±`maxDev` of the centreline and stored as an offset from the racing line.
 - **No blocker:** the target offset shrinks by 2% per step, to about 30% after one second `[INFERRED]`.
@@ -102,18 +102,19 @@ The level changes only what the driver asks for. The car itself is the same for 
 - Only cars **ahead** are considered. Nothing looks at cars alongside or behind.
 - On the 100-unit-wide city roads, `maxDev` is 26, so the 45-unit passing offset is cut to 26. `[INFERRED]`
 
-### 4.5 Mistakes ([driver.js:63-68](../../src/ai/driver.js#L63-L68)) `[CODE]`
+### 4.5 Mistakes ([driver.js:65-70](../../src/ai/driver.js#L65-L70)) `[CODE]`
 - Each step with no wobble active, there is a `mistakes` chance of starting one.
 - A wobble adds a steering offset of 0.25–0.6, to a random side, for 0.5 s.
 
-## 5. Rubber-banding ([driver.js:150-158](../../src/ai/driver.js#L150-L158)) `[CODE]`
+## 5. Rubber-banding ([driver.js:152-160](../../src/ai/driver.js#L152-L160)) `[CODE]`
 - The AI finds the human car (local or remote) with the most progress. With no humans, the factor is 1, so there is no rubber-banding in AI-only races.
 - `factor = clamp(1 + gap / 20000, 0.96, 1.05)`, where `gap` = that human's progress − the AI car's progress, in units.
 - With 10 units per metre, the cap of +5% is reached 1000 units (100 m) behind the leading human, and the floor of −4% 800 units ahead. `[INFERRED]`
+- **Race speed** (D-011): Slow and Medium multiply every speed in this file's tables by 0.6 and 0.8. That covers the profile's ceiling and the boost check ([driver.js:23-36](../../src/ai/driver.js#L23-L36)). The tables show Fast. `[CODE]`
 - The factor scales only the **target speed**. The car's own top speed still applies, so no AI goes faster than 420 units/s without a boost. `[CODE]`
 - The classic brain has no rubber-banding. The classic app had none at all ([../classic/ai.md](../classic/ai.md)).
 
-## 6. Items ([driver.js:128-140](../../src/ai/driver.js#L128-L140)) `[CODE]`
+## 6. Items ([driver.js:130-142](../../src/ai/driver.js#L130-L142)) `[CODE]`
 While holding an item, the driver waits a random time from its level's `item` range, then decides:
 
 | Item | Used when | If not used |
@@ -122,20 +123,20 @@ While holding an item, the driver waits a random time from its level's `item` ra
 | Flash | Another car that is not a ghost and hasn't finished is 0–1200 units of progress ahead (the flash itself reaches 1500) | Checks again every 0.3 s |
 | Shield | At once | — |
 
-- The AI's input sets `action` for one step. The race acts on the false → true change ([race.js:111-120](../../src/sim/race.js#L111-L120)).
+- The AI's input sets `action` for one step. The race acts on the false → true change ([race.js:114-123](../../src/sim/race.js#L114-L123)).
 - Item odds, effects and durations are in [controls.md](controls.md#8-items-and-inputs).
 
 ## 7. Race rules that matter for AI ([race.js](../../src/sim/race.js)) `[CODE]`
-- **Same rules as players:** AI cars use the same physics, walls and car-against-car collisions ([race.js:84-101](../../src/sim/race.js#L84-L101)).
-- **Respawn triggers** ([race.js:189-206](../../src/sim/race.js#L189-L206)):
+- **Same rules as players:** AI cars use the same physics, walls and car-against-car collisions ([race.js:87-104](../../src/sim/race.js#L87-L104)).
+- **Respawn triggers** ([race.js:192-209](../../src/sim/race.js#L192-L209)):
   - Any car: 1.2 s off the track, or a `respawn` press. AI drivers never press it.
   - **AI cars** (`kind === 'ai'`, which includes the classic car), after **3 s** of either:
     - **stuck:** below 15 units/s;
     - **wrong way:** more than about 107° from the track direction (`forward · tangent × sign(speed) < −0.3`) while faster than 40 units/s. The wrong-way timer counts down at twice the rate when that stops being true.
   - Players whose input has `autoRespawn` (hands and touch, which have no reset button) get the same rules after **4 s**. Keyboard and gamepad players never do; they have a reset key. See [controls.md](controls.md#7-how-the-car-responds).
-- **Respawn** ([race.js:210-233](../../src/sim/race.js#L210-L233)): 40 units back along the centreline, facing along the track, at speed 0. For 2 s the car passes through other cars.
-- **Finished cars:** the driver's input is replaced by half its steering, brake 0.25 and no reversing ([race.js:87](../../src/sim/race.js#L87)).
-- **Race end** ([race.js:272-282](../../src/sim/race.js#L272-L282)): when every car has finished, or every human has finished, or 40 s after the winner. With no humans, only the first and the last apply.
+- **Respawn** ([race.js:213-236](../../src/sim/race.js#L213-L236)): 40 units back along the centreline, facing along the track, at speed 0. For 2 s the car passes through other cars.
+- **Finished cars:** the driver's input is replaced by half its steering, brake 0.25 and no reversing ([race.js:90](../../src/sim/race.js#L90)).
+- **Race end** ([race.js:275-285](../../src/sim/race.js#L275-L285)): when every car has finished, or every human has finished, or 40 s after the winner. With no humans, only the first and the last apply.
 
 ## 8. The classic brain ([neuralDriver.js](../../src/ai/neuralDriver.js))
 
@@ -192,12 +193,12 @@ In short `[INFERRED]`:
 
 | Test | Asserts |
 |---|---|
-| "the simulation is deterministic for a given seed" ([sim.test.mjs:105-111](../../tests/sim.test.mjs#L105-L111)) | Two 20 s races with 4 AI cars on `serpentine`, seed 7, give identical snapshots; seed 8 gives different car states |
-| "AI finishes a race on every bundled circuit, hard beats easy" ([sim.test.mjs:113-123](../../tests/sim.test.mjs#L113-L123)) | On all four bundled circuits, `oval-raceway`, `serpentine`, `city-circuit` and `figure-eight` (seed 3; 6 cars: Hard, Medium, Easy, Hard, Medium, Easy; at most 300 s): the race ends, at least 5 of 6 finish, the best Hard time beats the best Easy time, and every finisher has one lap time per lap |
-| "race: countdown, GO, laps, finish order and results" ([sim.test.mjs:125-130](../../tests/sim.test.mjs#L125-L130)) | 3 AI cars on `oval-raceway`: places are 1, 2, 3 and finish times are in order |
-| "classic neural network: same step activation as classic/network.js" ([sim.test.mjs:178-187](../../tests/sim.test.mjs#L178-L187)) | `feedForward([0, 0, 0])` gives Forward + Right (`[1, 0, 1, 0]`); a `NeuralDriver` on the pole slot returns steer −1, 0 or 1 |
+| "the simulation is deterministic for a given seed" ([sim.test.mjs:106-112](../../tests/sim.test.mjs#L106-L112)) | Two 20 s races with 4 AI cars on `serpentine`, seed 7, give identical snapshots; seed 8 gives different car states |
+| "AI finishes a race on every bundled circuit, hard beats easy" ([sim.test.mjs:114-124](../../tests/sim.test.mjs#L114-L124)) | On all four bundled circuits, `oval-raceway`, `serpentine`, `city-circuit` and `figure-eight` (seed 3; 6 cars: Hard, Medium, Easy, Hard, Medium, Easy; at most 300 s): the race ends, at least 5 of 6 finish, the best Hard time beats the best Easy time, and every finisher has one lap time per lap |
+| "race: countdown, GO, laps, finish order and results" ([sim.test.mjs:126-131](../../tests/sim.test.mjs#L126-L131)) | 3 AI cars on `oval-raceway`: places are 1, 2, 3 and finish times are in order |
+| "classic neural network: same step activation as classic/network.js" ([sim.test.mjs:179-188](../../tests/sim.test.mjs#L179-L188)) | `feedForward([0, 0, 0])` gives Forward + Right (`[1, 0, 1, 0]`); a `NeuralDriver` on the pole slot returns steer −1, 0 or 1 |
 
-The helper `aiRace()` ([sim.test.mjs:89-103](../../tests/sim.test.mjs#L89-L103)) drives the `Race` directly, with no browser and with pickups on.
+The helper `aiRace()` ([sim.test.mjs:90-104](../../tests/sim.test.mjs#L90-L104)) drives the `Race` directly, with no browser and with pickups on.
 
 **Not covered by tests:** `[CODE]`
 - the two sprint maps finishing;

@@ -26,6 +26,8 @@ Allow the camera when the browser asks. To play with other devices on your netwo
 | **Graphics** | three.js 3D view (low, medium or high quality), a 2D view, and "mirror AR" that races over your camera image |
 | **Privacy** | Camera images are analysed in the browser and never stored or sent. Online play sends only inputs and car positions. Everything is served from your own machine; the page blocks other connections. |
 
+Play it online: https://hgrc-sigma.vercel.app (online rooms work only when you run the game's own server).
+
 How to play: [docs/player-guide.md](docs/player-guide.md).
 
 ## Development

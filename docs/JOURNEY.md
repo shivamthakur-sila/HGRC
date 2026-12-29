@@ -288,6 +288,41 @@ At the time of this entry, everything was in the working tree and **not committe
 
 ---
 
+## 2026-12-28 to 2026-12-29: session 5, speed and steering, a race that starts by itself, and the game online
+
+- **Who / tool:** the owner, Claude Code.
+- **Owner requests:**
+  - "yes build the four speed and steering changes also one major issue im not able to start game cuz it require my both hand on screen to start but how can i start without clicking" ([D-011](decisions.md)).
+  - "deploy this in https://github.com/07Shivamthakur/HGRC once done", then "first task for u is to put this on that github and also deploy it on vercel, or somewhere and give me the link" ([D-012](decisions.md)).
+  - 2026-12-29: "I WANNA WORK ON THIS BY MY DIFFERENT LAPTOP CAN U PUSH EVERYTHINFG TO GITHUB ALONG WITH OUR CHAT HISTORY". [HANDOFF.md](HANDOFF.md) was written for that. The chat history is not in this repository: it is public, and the chat holds private details. How to move it is the owner's decision.
+  - For next: "i meant while playing like in other games … player has control over speed", a booster that refills by drifting or staying on the track and is fired with a pinch, ideas from the big racing games, and after that graphics and design again.
+
+### Done
+- **Race speed** (Slow, Medium, Fast) for every car, on the set-up screen; Medium is the new default, 20% slower than before (`c89004d`, `d3ab857`).
+- **Gentler driving with hands:** the automatic gas eases off in hard corners (`d4c2b79`), and braking grows as the hands close (`eb30122`).
+- **Steering sensitivity** from 1 to 10 instead of an angle, and **the hand check starts the race by itself** after both hands have been level for a second (`be9e190`).
+- **From an owner screenshot:** the new Race speed choice ran over "Laps"; it now has its own row (`a77ab93`).
+- **Online:** the player files are on Vercel at https://hgrc-sigma.vercel.app. Online rooms don't work there.
+- Docs: controls, AI, architecture, multiplayer, known issues §3e, player guide and testing §4e–4f. More than 400 line links moved to the current lines.
+
+### Evidence
+- `npm test`: 97 of 97 after the review's fixes. Browser run, one browser at a time: 41 of 41 passed, 599 s of cases, no page exceptions and no requests to other hosts ([evidence/2026-12-29-smoke.json](evidence/2026-12-29-smoke.json)). The fixes are in `f64c664`. `[RUNTIME]`
+- The hosted copy was updated to that code and a race started there without a click, with synthetic hands ([running-and-testing.md §4f](running-and-testing.md#4f-the-hosted-copy-d-012)). `[RUNTIME]`
+- An earlier run with three browsers at once passed 32 of 40 and overloaded the PC ([running-and-testing.md §4e](running-and-testing.md#4e-what-was-verified-on-2026-12-28-and-2026-12-29-speed-and-steering-d-011)). `[RUNTIME]`
+- A commit once went through although a browser case had just failed, because the command checked the wrong exit code. The cause was the test: a bump can push a car just past its top speed. The case was corrected in `cba9cf1`.
+
+### Final review
+- A fresh reviewer read `366e7d6..be9e190`: nothing critical, two important findings and three minor ones, plus an older camera fault it had set aside. All six are fixed, each with a test that failed first: a crooked "straight ahead", no gas with relaxed hands, one-hand mode that never started at a high sensitivity, a race that started after the hands were gone, a camera that came on after leaving the screen, and an AI stand-in that ignored the race speed ([current/known-issues.md §3e](current/known-issues.md#3e-found-by-the-owner-and-fixed-on-2026-12-28-and-2026-12-29-d-011)).
+- The first idea for the "stuck" timer broke an existing rule (a car whose driver's hands are lost is put back), so only a gentle brake on purpose switches it off.
+- Decided without asking: the gas fades before the brake starts; a fist must be clearly more closed than the resting hands; "level" is 15° for the wheel and 30° for one hand.
+
+### Not done, blocked or UNKNOWN
+- **GitHub: not pushed.** The account signed in on this PC has no push access to `07Shivamthakur/HGRC`, and the owner hasn't said whether the commits may show their work email address in a public repository.
+- Not tried with real hands: the new braking, the corner easing and the hands-free start.
+- The in-race speed control and the booster are not designed yet.
+
+---
+
 ## Template for new entries
 ```
 ## YYYY-MM-DD: <short title>

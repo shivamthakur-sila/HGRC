@@ -29,7 +29,7 @@ Pick one from the main menu. In the 3D view, a computer-driven race plays behind
 
 1. Choose a mode.
 2. **Map:** pick one of the tracks, or load a map file someone sent you.
-3. **Race:** set the number of laps, the opponents and their level. "Pickups" turns the items on or off (section 6).
+3. **Race:** choose the **race speed**: Slow (90 km/h), Medium (120 km/h, the default) or Fast (150 km/h). It applies to every car. Start with Slow if you keep hitting the walls. Online, the host's choice counts for everyone, and time-trial records are kept per speed. Then set the number of laps, the opponents and their level. "Pickups" turns the items on or off (section 6).
 4. **Players:** choose each player's controls.
 5. **Graphics** (open the fold at the bottom of the options): "3D" looks better; "2D top-down" is lighter for older computers. Lower the **Quality** if the game stutters. **High** adds skid marks when you slide through a corner and sparks when you hit a wall. **Auto** is the default: it starts at Medium (Low on a phone or tablet) and, if the game can't keep up while you race, lowers the graphics one step at a time with a short notice; the level it reaches is kept for your next races. To let Auto start over, pick another level and then Auto again. The time hand tracking takes doesn't count, so with hand steering Auto keeps the realistic look unless the graphics themselves are too slow. **Sky** picks a day sky or a sunset, with a low sun, lit windows and brighter headlights (above Low; the menu always shows the day sky). **Speed effects** blurs the edges of the picture and adds light streaks when you drive near top speed or boost (above Low, one player only). It is off by default if your device is set to reduce motion. Above Low, bright lights also glow slightly.
 6. Press **Start**. If you chose hand steering, the hand check comes next (section 4).
@@ -49,21 +49,22 @@ The race starts after a 3-2-1 countdown. Finish all the laps, or reach the end o
 ### Two-hand wheel (the default)
 - Hold both hands up in front of the camera, **open**, as if resting them on a steering wheel. Don't grip: a fist means brake.
 - **Turn them together** to steer: raise one hand and lower the other.
-- The car **accelerates by itself**.
-- **Make two fists** to brake. Keep them closed to reverse when you've stopped.
+- The car **accelerates by itself**, and eases off when you steer hard at speed.
+- **Half-close both hands** to slow down gently; the more you close them, the harder it brakes.
+- **Make two fists** to brake fully. Keep them closed to reverse when you've stopped.
 - **Pinch** your thumb and index finger together to use an item.
 
 ### One hand
 Choose "Hand: one hand" in the player's controls.
 - Hold one hand up, **open**, with your palm or the back of your hand to the camera, and **tilt it** to steer.
-- The gestures are the same as with two hands: a **fist** brakes (keep it closed to reverse), a **pinch** uses an item.
+- The gestures are the same as with two hands: a **half-closed hand** slows gently, a **fist** brakes (keep it closed to reverse), a **pinch** uses an item.
 
 For split screen with two people using hands, the game gives each player half of the camera picture: player 1 on the left, player 2 on the right.
 
 ### The hand check before the race
 The check screen shows the camera picture with your tracked hands drawn on it, a bar that shows your steering, and a list that ticks itself.
 1. Hold your hands up, open and level, the way you'll hold them at the start. "Both hands seen" and "Hands level" tick.
-2. Press **Calibrate and race** (it works once both are ticked) and hold still for a second. This sets "straight ahead" to your natural hand position; "calibrated" ticks and the race starts.
+2. **Keep holding them steady: after a second the race starts by itself**, no click needed. It first takes a second to set "straight ahead" to your natural hand position. If your hands drop out of the picture, it waits for them again. (**Calibrate and race** does the same with a click.)
 3. No camera, or tracking won't work? Press **Use keyboard instead**.
 
 ### If the game loses your hands
@@ -79,7 +80,7 @@ The check screen shows the camera picture with your tracked hands drawn on it, a
 ### Hand settings (Settings screen, right column)
 | Setting | What it does |
 |---|---|
-| Steering at full lock | How far you turn the wheel for full steering (20–70°, default 45°). Smaller means more sensitive. |
+| Steering sensitivity | From 1 (Low) to 10 (High), default 6. Higher turns the car more for the same movement of your hands. |
 | Dead zone | Small wheel angles that count as "straight" (0–10°, default 3°). |
 | Throttle | **Automatic** (default; fists brake), **Push hands forward to go**, or **Pinch to accelerate**. |
 | Invert steering | Swaps left and right. |

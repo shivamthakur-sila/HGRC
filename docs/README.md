@@ -69,6 +69,10 @@ Most of it was built on 2026-12-23; see the build status at the top of [blueprin
 | [blueprint/2026-12-27-visual-overhaul-design.md](blueprint/2026-12-27-visual-overhaul-design.md) | The visual overhaul (D-009): wider roads, new screens, realistic 3D. Built 2026-12-27 to 2026-12-28 |
 | [blueprint/2026-12-27-visual-overhaul-plan.md](blueprint/2026-12-27-visual-overhaul-plan.md) | Its 18-task build plan |
 | [blueprint/2026-12-27-visual-overhaul-rulings.md](blueprint/2026-12-27-visual-overhaul-rulings.md) | Every smaller decision made while building it, the review's fixes and the deferred minor findings |
+| [HANDOFF.md](HANDOFF.md) | Continue on another computer: set-up, where the work stands, what comes next |
+| [blueprint/2026-12-28-speed-and-steering-design.md](blueprint/2026-12-28-speed-and-steering-design.md) | Race speed, gentler gas and brakes, steering sensitivity, hands-free start (D-011). Built 2026-12-28 to 2026-12-29 |
+| [blueprint/2026-12-28-speed-and-steering-plan.md](blueprint/2026-12-28-speed-and-steering-plan.md) | Its 7-task build plan |
+| [blueprint/2026-12-28-speed-and-steering-rulings.md](blueprint/2026-12-28-speed-and-steering-rulings.md) | Decisions made while building it |
 | [blueprint/realistic-graphics.md](blueprint/realistic-graphics.md) | Realistic graphics: the original plan, partly built by the visual overhaul (D-009, 2026-12-28) |
 | [blueprint/risks-and-dependencies.md](blueprint/risks-and-dependencies.md) | Risks, dependencies, what blocks what |
 
