@@ -1,16 +1,29 @@
 // The hand check screen's checklist: it ticks itself as the camera sees the hands (D-009, 2026-12-27).
 
-/** Hands count as level when each steers less than this (about 13° at the default 45° full lock). */
-export const LEVEL_STEER = 0.3;
+/**
+ * Hands count as level when tilted less than this, whatever the steering sensitivity. One hand held
+ * up leans naturally, and calibration makes that lean "straight ahead", so it gets more room.
+ */
+export const LEVEL_DEG = 15;
+export const LEVEL_DEG_ONE_HAND = 30;
+/** Turning further than this from where calibration began spoils "straight ahead". */
+export const STILL_DEG = 10;
+
+const isLevel = (o) => o.tracked && Math.abs(o.tiltDeg) < (o.oneHand ? LEVEL_DEG_ONE_HAND : LEVEL_DEG);
 
 /**
- * outs: the latest poll of each hand input ({ tracked, steer }).
+ * outs: each hand input now ({ tracked, tiltDeg, oneHand }); tiltDeg is HandSteering.tiltDeg.
  * Returns which items are done, and whether "Calibrate and race" may be pressed.
  */
 export function handChecklist(outs, { calibrating = false, calibrated = false } = {}) {
   const seen = outs.length > 0 && outs.every((o) => o.tracked);
-  const level = seen && outs.every((o) => Math.abs(o.steer) < LEVEL_STEER);
+  const level = seen && outs.every(isLevel);
   return { seen, level, calibrated: !!calibrated, ready: seen && level && !calibrating };
+}
+
+/** While calibrating: every hand still seen, level, and close to its tilt when calibration began. */
+export function heldStill(outs, from) {
+  return outs.length > 0 && outs.every((o, i) => isLevel(o) && Math.abs(o.tiltDeg - from[i].tiltDeg) < STILL_DEG);
 }
 
 /** The race starts by itself once the hands have been seen and level for this long (D-011). */

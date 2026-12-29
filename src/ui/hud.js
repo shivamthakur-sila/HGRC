@@ -27,6 +27,13 @@ const el = (tag, cls, parent, text) => {
   return e;
 };
 
+/** The hand status line: tracking quality, or what the hands are doing when that explains the car. */
+export function handStatus(inp) {
+  const q = inp.quality || (inp.tracked ? 'good' : 'lost');
+  if (!inp.tracked) return { q, text: inp.lostLong ? '✋ hands lost: show your hands' : '✋ hands lost' };
+  return { q, text: inp.braking ? '✋ braking' : `✋ ${q}` };
+}
+
 export class Hud {
   constructor(container, players, { minimap = true, maxSpeed = 420 } = {}) {
     this.container = container;
@@ -141,9 +148,9 @@ export class Hud {
       // hand status
       const inp = inputs[i];
       if (inp && v.p.hands) {
-        const q = inp.quality || (inp.tracked ? 'good' : 'lost');
+        const { q, text: status } = handStatus(inp);
         v.hand.className = 'hud-hand show q-' + q;
-        v.hand.textContent = inp.tracked ? `✋ ${q}` : inp.lostLong ? '✋ hands lost: show your hands' : '✋ hands lost';
+        v.hand.textContent = status;
       } else v.hand.className = 'hud-hand';
       v.sub.textContent = car.boostT > 0 ? 'BOOST' : car.shieldT > 0 ? 'SHIELD' : car.flashT > 0 ? 'FLASHED!' : '';
     });

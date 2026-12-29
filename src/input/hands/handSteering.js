@@ -41,9 +41,28 @@ const LOST_LONG_MS = 2000;
 const CALIBRATION_MS = 1000;
 const CALIBRATION_MAX_MS = 3000; // slow trackers: finish with what arrived by then
 const RAD = 180 / Math.PI;
-// graded brake from how closed the hands are (0 open .. 1 fist): relaxed hands do nothing
-const BRAKE_FROM = 0.35;
-const BRAKE_SPAN = 0.5; // full brake from 0.85
+// How closed the hands are (0 open .. 1 fist) first eases the gas off, then brakes. The range starts
+// a little above the player's own resting hands (measured during calibration): relaxed hands drive.
+const CLOSE_FROM = 0.35;
+const CLOSE_ABOVE_REST = 0.1;
+const CLOSE_FROM_MAX = 0.8; // a fist still brakes, however curled the resting hands are
+const CLOSE_FULL = 0.85; // full brake; later for hands that rest more closed than most
+const CLOSE_SPAN = 0.15; // the shortest range
+const GAS_FADE = 0.25; // this first share of the range only takes the gas away
+
+/**
+ * A fist is at least this much more closed than the resting hands: naturally curled fingers already
+ * pass the fingertip rule (curl), so without this a small squeeze would go from full gas to full brake.
+ */
+const fistFrom = (rest) => Math.min(0.95, rest + 0.3);
+
+/** [gas left 0..1, brake 0..1] for hands this closed, given how closed they are at rest. */
+export function closeToBrake(closed, rest = 0) {
+  const from = Math.min(CLOSE_FROM_MAX, Math.max(CLOSE_FROM, rest + CLOSE_ABOVE_REST));
+  const full = Math.max(CLOSE_FULL, Math.min(1, from + CLOSE_SPAN));
+  const x = Math.min(1, Math.max(0, (closed - from) / (full - from)));
+  return [Math.max(0, 1 - x / GAS_FADE), Math.max(0, (x - GAS_FADE) / (1 - GAS_FADE))];
+}
 
 const median = (arr) => {
   const a = [...arr].sort((x, y) => x - y);
@@ -65,9 +84,11 @@ export class HandSteering {
     this.sizeFilter = new OneEuroFilter({ minCutoff: 1.0, beta: 0.5, dCutoff: 1 });
     this.neutral = null; // radians
     this.size0 = null;
+    this.rest = 0; // how closed the player's relaxed hands are, from calibration
+    this.tiltDeg = 0; // tilt from level, whatever the neutral and the sensitivity (hand check list)
     this.calib = null;
     this.lastSeen = -Infinity;
-    this.held = { steer: 0, throttle: 0, brake: 0, action: false, allowReverse: false };
+    this.held = { steer: 0, throttle: 0, brake: 0, action: false, allowReverse: false, braking: false };
     this.pinchOn = false;
     this.fistFrames = 0;
     this.openFrames = 0;
@@ -90,7 +111,7 @@ export class HandSteering {
 
   /** Starts collecting about 1 s of neutral samples ("hold your hands like a wheel"). */
   startCalibration(t) {
-    this.calib = { start: t, angles: [], sizes: [] };
+    this.calib = { start: t, angles: [], sizes: [], closed: [] };
   }
 
   /** Drops a running calibration (the hands went away); an earlier neutral stays. */
@@ -117,6 +138,7 @@ export class HandSteering {
     if ((elapsed >= CALIBRATION_MS && n >= 3) || (elapsed >= CALIBRATION_MAX_MS && n >= 1)) {
       this.neutral = angleMedian(c.angles);
       this.size0 = median(c.sizes);
+      this.rest = median(c.closed);
       this.calib = null;
     } else if (elapsed >= CALIBRATION_MAX_MS) {
       this.calib = null; // no hands seen: keep the previous neutral
@@ -182,18 +204,24 @@ export class HandSteering {
     const angle = this.angleFilter.filter(unwrapped, ts);
     const sz = this.sizeFilter.filter(size, ts);
 
+    // the wheel brakes when both hands close, so the less closed hand counts
+    const closed = Math.min(...sel.map((h) => closure(h.landmarks, aspect)));
+    this.debug.closed = closed;
+
     if (this.calib) {
       this.calib.angles.push(raw);
       this.calib.sizes.push(size);
+      this.calib.closed.push(closed);
       this.#finishCalibration(t);
     }
     // push throttle before any calibration: the first hand distance seen is "neutral"
     if (this.size0 === null) this.size0 = size;
-    let neutral = this.neutral;
-    if (neutral === null) neutral = need === 2 ? 0 : Math.round(raw / Math.PI) * Math.PI;
+    const level = need === 2 ? 0 : Math.round(raw / Math.PI) * Math.PI;
+    const neutral = this.neutral ?? level;
+    this.tiltDeg = wrapAngle(angle - level) * RAD;
 
     // steering
-    let d = wrapAngle(angle - neutral) * RAD;
+    const d = wrapAngle(angle - neutral) * RAD;
     this.debug.angleDeg = d;
     const dz = o.deadZoneDeg;
     let x = Math.abs(d) <= dz ? 0 : (Math.sign(d) * (Math.abs(d) - dz)) / Math.max(1, o.fullLockDeg - dz);
@@ -202,7 +230,7 @@ export class HandSteering {
 
     // gestures with hysteresis
     const curls = sel.map((h) => curl(h.landmarks, aspect));
-    const allFist = curls.every((c) => c >= 0.75);
+    const allFist = curls.every((c) => c >= 0.75) && closed >= fistFrom(this.rest);
     if (allFist) {
       this.fistFrames++;
       this.openFrames = 0;
@@ -217,10 +245,7 @@ export class HandSteering {
     else if (this.pinchOn && (pr > 0.45 || allFist)) this.pinchOn = false;
     this.debug.fist = this.fist;
     this.debug.pinch = this.pinchOn;
-    // the wheel brakes when both hands close, so the less closed hand counts
-    const closed = Math.min(...sel.map((h) => closure(h.landmarks, aspect)));
-    const graded = Math.min(1, Math.max(0, (closed - BRAKE_FROM) / BRAKE_SPAN));
-    this.debug.closed = closed;
+    const [gasLeft, graded] = closeToBrake(closed, this.rest);
 
     let throttle = 0;
     let brake = 0;
@@ -238,10 +263,10 @@ export class HandSteering {
       throttle = Math.max(0, Math.min(1, (0.6 - pr) / 0.35));
     }
     if (!brake) allowReverse = false;
-    // half-closed hands: a gentle brake with the gas off, never reverse. Pinch mode keeps fists
-    // only, because a pinch curls the index finger.
-    if (!this.fist && o.throttle !== 'pinch' && graded > 0) {
-      throttle = 0;
+    // half-closed hands: the gas eases off, then a gentle brake, never reverse. Pinch mode keeps
+    // fists only, because a pinch curls the index finger.
+    if (!this.fist && o.throttle !== 'pinch') {
+      throttle *= gasLeft;
       if (graded > brake) {
         brake = graded;
         allowReverse = false;
@@ -252,7 +277,7 @@ export class HandSteering {
     this.quality = minScore >= 0.75 ? 'good' : 'fair';
     this.lastSeen = t;
     // cornerLift: the session eases the automatic gas in hard corners at speed (input/cornerLift.js)
-    this.held = { steer: x, throttle, brake, action, allowReverse, autoItem: this.autoItem, cornerLift: o.throttle === 'auto' };
+    this.held = { steer: x, throttle, brake, action, allowReverse, braking: brake > 0, autoItem: this.autoItem, cornerLift: o.throttle === 'auto' };
   }
 
   #push(sz) {
@@ -268,7 +293,11 @@ export class HandSteering {
     const lost = t - this.lastSeen;
     // no reset gesture: the race resets a stuck or wrong-way car by itself (autoRespawn)
     const base = { respawn: false, autoRespawn: true, autoItem: this.autoItem, quality: this.quality, lostMs: Number.isFinite(lost) ? lost : Infinity };
-    if (lost <= HOLD_MS) return { ...this.held, ...base, tracked: true, lostLong: false };
+    if (lost <= HOLD_MS) {
+      // stopping with a gentle brake is on purpose, not being stuck: don't put the car back
+      const onPurpose = this.held.braking && !this.held.allowReverse;
+      return { ...this.held, ...base, autoRespawn: !onPurpose, tracked: true, lostLong: false };
+    }
     if (lost <= LOST_LONG_MS) {
       const k = Math.exp(-(lost - HOLD_MS) / 250);
       return { steer: this.held.steer * k, throttle: 0, brake: 0, action: false, allowReverse: false, ...base, quality: 'lost', tracked: false, lostLong: false };

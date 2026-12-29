@@ -737,13 +737,18 @@ async function main() {
 
     await test('hand check: holding both hands level starts the race by itself, without a click', async () => {
       await startRace(page, { renderer: '2d', control: 'hands' });
-      await page.waitFor(`document.querySelector('#screen-calib.active') && window.__hgrc.tracker && window.__hgrc.tracker.stats.frames > 0`, 60000, 'calibration with camera');
+      // running, not stats.frames: the frame count is kept from earlier cases, and stopping detection before it starts does nothing
+      await page.waitFor(`document.querySelector('#screen-calib.active') && window.__hgrc.tracker && window.__hgrc.tracker.running`, 60000, 'calibration with camera');
       // The fake camera shows no hands, so two open hands (21 points each) are fed to the real steering code.
       await page.eval(`(() => {
         const local = [[0, 0.5], [-0.25, 0.35], [-0.38, 0.2], [-0.45, 0.05], [-0.5, -0.08], [-0.18, -0.05], [-0.2, -0.35], [-0.21, -0.55], [-0.22, -0.72], [0, -0.08], [0, -0.4], [0, -0.62], [0, -0.8], [0.16, -0.05], [0.18, -0.35], [0.19, -0.55], [0.2, -0.7], [0.3, 0.02], [0.33, -0.22], [0.35, -0.36], [0.36, -0.5]];
-        const hand = (cx) => ({ score: 0.95, landmarks: local.map(([x, y]) => ({ x: 1 - (cx + (x * 0.12) / (16 / 9)), y: 0.5 + y * 0.12, z: 0 })) });
+        const hand = (cx, cy) => ({ score: 0.95, landmarks: local.map(([x, y]) => ({ x: 1 - (cx + (x * 0.12) / (16 / 9)), y: cy + y * 0.12, z: 0 })) });
         window.__hgrc.tracker.stop(); // detection on the software GPU blocks the page
-        window.__feedHands = (on) => { clearInterval(window.__feedT); if (on) window.__feedT = setInterval(() => window.__hgrc.inputs[0].steering.update([hand(0.3), hand(0.7)], performance.now(), 16 / 9), 30); };
+        window.__feedHands = (on, deg = 0) => { // two hands turned like a wheel by deg
+          clearInterval(window.__feedT);
+          const dx = Math.cos((deg * Math.PI) / 180) * 0.2, dy = Math.sin((deg * Math.PI) / 180) * 0.2 * (16 / 9);
+          if (on) window.__feedT = setInterval(() => window.__hgrc.inputs?.[0]?.steering.update([hand(0.5 - dx, 0.5 - dy), hand(0.5 + dx, 0.5 + dy)], performance.now(), 16 / 9), 30);
+        };
         return true;
       })()`);
       const look = () => page.eval(`({ screen: document.querySelector('.screen.active').id, seen: document.querySelector('#calib-list [data-check=seen]').classList.contains('done'), status: document.getElementById('calib-status').textContent, calibrating: window.__hgrc.inputs[0].steering.calibrating, calibrated: window.__hgrc.inputs[0].steering.calibrated })`);
@@ -754,17 +759,38 @@ async function main() {
       await sleep(4500);
       const dropped = await look();
       expect(dropped.screen === 'screen-calib' && !dropped.calibrated && !dropped.seen, 'hands dropped during calibration: no race', dropped);
+      // hands turned during calibration (trying the steering): no race with a crooked "straight ahead"
+      await page.eval('window.__feedHands(true), true');
+      await page.waitFor('window.__hgrc.inputs[0].steering.calibrating', 8000, 'calibration starts again');
+      await page.eval('window.__feedHands(true, 25), true');
+      await sleep(4500);
+      const turned = await look();
+      expect(turned.screen === 'screen-calib' && !turned.calibrating, 'hands turned during calibration: no race', turned);
       // hands held: the race starts, and the car drives off under automatic gas
       await page.eval('window.__feedHands(true), true');
       await page.waitFor(`window.__hgrc.session && window.__hgrc.session.race.phase === 'racing'`, 20000, 'GO without a click');
       await sleep(1500);
-      const st = await page.eval(`(() => { const s = window.__hgrc.session; return { calibrated: window.__hgrc.inputs[0].steering.calibrated, speed: Math.round(s.race.byId.get('P1').speed), paused: s.paused }; })()`);
+      const st = await page.eval(`(() => { const s = window.__hgrc.session; return { calibrated: window.__hgrc.inputs[0].steering.calibrated, neutralDeg: Math.round((window.__hgrc.inputs[0].steering.neutral * 180) / Math.PI), speed: Math.round(s.race.byId.get('P1').speed), paused: s.paused }; })()`);
       await page.eval('window.__feedHands(false), true');
       await page.click('#btn-pause');
       await page.click('#btn-quit');
       await page.eval(`(() => { const s = JSON.parse(localStorage.getItem('hgrc.settings.v1')); s.controls[0] = 'keyboard'; localStorage.setItem('hgrc.settings.v1', JSON.stringify(s)); window.__hgrc.settings.controls[0] = 'keyboard'; return true; })()`);
-      expect(st.calibrated && st.speed > 100 && !st.paused, 'the race runs on hand input', st);
-      return { dropped: dropped.status, ...st };
+      expect(st.calibrated && Math.abs(st.neutralDeg) <= 2 && st.speed > 100 && !st.paused, 'the race runs on hand input', st);
+      return { dropped: dropped.status, turned: turned.status, ...st };
+    });
+
+    await test('hand check: leaving while hand tracking still loads keeps the camera off', async () => {
+      // the tracker from the case before is loaded already, so its load is slowed down here
+      await page.eval(`(() => { const t = window.__hgrc.tracker; t.load = () => new Promise((r) => setTimeout(r, 1500)); return true; })()`);
+      await startRace(page, { renderer: '2d', control: 'hands' });
+      await page.waitFor(`document.querySelector('#screen-calib.active')`, 5000, 'hand check screen');
+      await page.click('#calib-back');
+      await sleep(3000);
+      const st = await page.eval(`(() => { const t = window.__hgrc.tracker; delete t.load; return { screen: document.querySelector('.screen.active').id, video: !!t.video, stream: !!t.stream, running: t.running }; })()`);
+      await page.eval(`(() => { const s = JSON.parse(localStorage.getItem('hgrc.settings.v1')); s.controls[0] = 'keyboard'; localStorage.setItem('hgrc.settings.v1', JSON.stringify(s)); window.__hgrc.settings.controls[0] = 'keyboard'; return true; })()`);
+      await page.click('#screen-setup [data-go=menu]');
+      expect(st.screen === 'screen-setup' && !st.video && !st.stream && !st.running, 'camera after leaving', st);
+      return st;
     });
 
     await test('settings: Steering sensitivity replaces the full-lock angle and is saved as an angle', async () => {
@@ -789,7 +815,7 @@ async function main() {
       await page.set('#ctl-0', 'hands');
       await page.eval(`(() => { const c = document.getElementById('opt-ar'); c.checked = true; c.dispatchEvent(new Event('change')); return true; })()`);
       await page.click('#btn-start');
-      await page.waitFor(`document.querySelector('#screen-calib.active') && window.__hgrc.tracker && window.__hgrc.tracker.stats.frames > 3`, 60000, 'calibration with camera');
+      await page.waitFor(`document.querySelector('#screen-calib.active') && window.__hgrc.tracker && window.__hgrc.tracker.running && window.__hgrc.tracker.stats.frames > 3`, 60000, 'calibration with camera');
       // test hook: the fake camera shows no hands, so press "Calibrate and race" directly
       await page.eval(`(() => { const b = document.getElementById('calib-go'); b.disabled = false; b.click(); return true; })()`);
       await page.waitFor(`window.__hgrc.session && window.__hgrc.session.race.phase === 'racing'`, 20000, 'GO');

@@ -196,14 +196,14 @@ export class Race {
     if (along < -0.3 && Math.abs(car.speed) > 40) car.wrongWayT += dt;
     else car.wrongWayT = Math.max(0, car.wrongWayT - dt * 2);
 
-    // stuck (e.g. wedged against a wall)
-    if (Math.abs(car.speed) < 15 && !car.finished) car.stuckT += dt;
+    // AI, and players without a reset button (hands, touch: input.autoRespawn), are put back when stuck or going the wrong way
+    const auto = car.kind === 'ai' ? 3 : input.autoRespawn ? 4 : Infinity;
+    // stuck (e.g. wedged against a wall); hands that brake on purpose switch autoRespawn off, so that time doesn't count
+    if (Math.abs(car.speed) < 15 && !car.finished && auto < Infinity) car.stuckT += dt;
     else car.stuckT = 0;
 
     const wantRespawn = input.respawn && !car.prevRespawn;
     car.prevRespawn = !!input.respawn;
-    // AI, and players without a reset button (hands, touch: input.autoRespawn), are put back when stuck or going the wrong way
-    const auto = car.kind === 'ai' ? 3 : input.autoRespawn ? 4 : Infinity;
     if (!car.finished && (car.offT > 1.2 || wantRespawn || car.stuckT > auto || car.wrongWayT > auto)) {
       this.respawn(car);
     }

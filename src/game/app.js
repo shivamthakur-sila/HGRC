@@ -7,7 +7,7 @@ import { KeyboardInput, keyState } from '../input/keyboard.js';
 import { GamepadInput } from '../input/gamepad.js';
 import { TouchTiltInput, requestMotionPermission } from '../input/touch.js';
 import { HandInput, drawHandPreview } from '../input/hands/handInput.js';
-import { AUTO_START_GAP_MS, autoStart, handChecklist } from '../input/hands/checklist.js';
+import { autoStart, handChecklist, heldStill } from '../input/hands/checklist.js';
 import { lockToSensitivity, sensitivityToLock } from '../input/hands/handSteering.js';
 import { sharedTracker } from '../input/hands/handTracker.js';
 import { Sound } from '../audio/sound.js';
@@ -438,13 +438,17 @@ async function prepareInputs(controls, { screen, then }) {
   // holding the hands level starts it too. ?handlog records on this screen, so it waits for the button.
   const debugLog = new URLSearchParams(location.search).has('handlog');
   let auto = null; // autoStart() state
-  let autoRun = false; // this calibration started by itself: it stops again if the hands go away
-  let seenAt = 0;
+  let autoRun = false; // this calibration started by itself: it stops again if the hands turn or go away
+  let steady = true; // that has not happened, as of the last frame
+  let from = []; // the hands' tilts when calibration began
+  const tilts = (outs) => outs.map((o, i) => ({ tracked: o.tracked, tiltDeg: handInputs[i].steering.tiltDeg, oneHand: handInputs[i].steering.opts.scheme === 'one' }));
   const beginCalibration = (byItself) => {
     calibrating = true;
     autoRun = byItself;
     go.disabled = true;
     const t = performance.now();
+    steady = true;
+    from = tilts(handInputs.map((i) => i.poll(t)));
     for (const hi of handInputs) hi.steering.startCalibration(t);
     status.textContent = 'Hold still… calibrating';
     // calibration needs about 1 s of hand frames (up to 3 s on a slow tracker)
@@ -452,9 +456,11 @@ async function prepareInputs(controls, { screen, then }) {
     const wait = () => {
       if (stop || calibration !== run) return;
       if (handInputs.some((hi) => hi.steering.calibrating) && performance.now() - t < 3500) return void setTimeout(wait, 50);
+      if (autoRun && !steady) return void setTimeout(wait, 50); // turned or gone just now: the loop below decides
       calibrated = true; // tick the last item, then go
       list.querySelector('[data-check=calibrated]').classList.add('done');
       setTimeout(() => {
+        if (stop) return; // Back or "Use keyboard instead" in the last moment
         cleanup();
         then();
       }, 350);
@@ -465,8 +471,10 @@ async function prepareInputs(controls, { screen, then }) {
   try {
     status.textContent = 'Loading hand tracking…';
     await tracker.load((m) => (status.textContent = m));
+    if (stop) return; // left this screen while loading: the camera stays off
     status.textContent = 'Starting camera…';
     if (!tracker.video) await tracker.openCamera();
+    if (stop) return;
     tracker.start();
   } catch (e) {
     status.textContent = e.message;
@@ -486,12 +494,15 @@ async function prepareInputs(controls, { screen, then }) {
     const bar = $('calib-steer');
     bar.style.left = steer < 0 ? 50 + steer * 50 + '%' : '50%';
     bar.style.width = Math.abs(steer) * 50 + '%';
-    const check = handChecklist(outs, { calibrating, calibrated });
+    const hands = tilts(outs);
+    const check = handChecklist(hands, { calibrating, calibrated });
     for (const li of list.children) li.classList.toggle('done', !!check[li.dataset.check]);
-    if (check.seen) seenAt = now;
     if (calibrating) {
-      if (!autoRun || calibrated || now - seenAt <= AUTO_START_GAP_MS) return;
-      // the hands went away while it calibrated by itself: back to waiting for them
+      if (!autoRun || calibrated) return;
+      steady = heldStill(hands, from);
+      auto = autoStart(auto, steady, now); // allows the same short gaps as the hold before it
+      if (auto.since !== null) return;
+      // the hands turned or went away while it calibrated by itself: back to waiting for them
       calibration++;
       calibrating = false;
       auto = null;

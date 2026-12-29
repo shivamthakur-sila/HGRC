@@ -17,6 +17,7 @@ export class HandTracker {
     this.running = false;
     this.latest = { hands: [], t: 0, frame: 0 };
     this.listeners = new Set();
+    this._opening = 0; // counts camera openings and closings, so a late one can't switch the camera on
     // busyMs: total main-thread time spent on detection and its listeners (Auto quality leaves it out)
     this.stats = { fps: 0, detectMs: 0, frames: 0, busyMs: 0 };
     this._fpsWindow = [];
@@ -56,15 +57,20 @@ export class HandTracker {
     throw new Error('Hand tracking could not start: ' + (lastErr?.message || lastErr));
   }
 
-  /** Opens the camera. Throws a readable error when it is missing or permission is denied. */
+  /**
+   * Opens the camera. Throws a readable error when it is missing or permission is denied. Returns
+   * null, with that camera off again, when close() or a newer opening came first.
+   */
   async openCamera(deviceId) {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser cannot use a camera here. Camera access needs https:// or http://localhost.');
     const constraints = {
       audio: false,
       video: deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 640 }, height: { ideal: 360 } } : { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 360 } },
     };
+    const opening = ++this._opening;
+    let stream;
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia(constraints);
+      stream = await navigator.mediaDevices.getUserMedia(constraints);
     } catch (e) {
       const name = e?.name || '';
       if (name === 'NotAllowedError' || name === 'SecurityError') throw new Error('Camera permission was denied. Allow the camera for this site, or pick another control.');
@@ -72,17 +78,23 @@ export class HandTracker {
       if (name === 'NotReadableError') throw new Error('The camera is in use by another program.');
       throw new Error('Camera error: ' + (e?.message || name));
     }
+    if (opening !== this._opening) {
+      for (const tr of stream.getTracks()) tr.stop();
+      return null;
+    }
+    this.stream = stream;
     const video = document.createElement('video');
     video.playsInline = true;
     video.muted = true;
     video.autoplay = true;
-    video.srcObject = this.stream;
+    video.srcObject = stream;
     await video.play().catch(() => {});
     await new Promise((resolve) => {
       if (video.readyState >= 2 && video.videoWidth) resolve();
       else video.addEventListener('loadeddata', resolve, { once: true });
       setTimeout(resolve, 4000);
     });
+    if (opening !== this._opening) return null; // closed meanwhile: close() stopped the stream
     this.video = video;
     return video;
   }
@@ -167,6 +179,7 @@ export class HandTracker {
   /** Stops the camera completely (the browser's camera indicator turns off). */
   close() {
     this.stop();
+    this._opening++;
     if (this.stream) for (const tr of this.stream.getTracks()) tr.stop();
     this.stream = null;
     if (this.video) this.video.srcObject = null;

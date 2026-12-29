@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { HandSteering, lockToSensitivity, sensitivityToLock } from '../src/input/hands/handSteering.js';
 import { OneEuroFilter } from '../src/input/hands/oneEuro.js';
 import { curl, closure, pinchRatio, palmCenter } from '../src/input/hands/handGeometry.js';
-import { AUTO_START_MS, autoStart, handChecklist } from '../src/input/hands/checklist.js';
+import { AUTO_START_MS, autoStart, handChecklist, heldStill } from '../src/input/hands/checklist.js';
 import { cornerLift } from '../src/input/cornerLift.js';
+import { HandTracker } from '../src/input/hands/handTracker.js';
 
 // Synthetic hand: 21 landmarks in normalised image coordinates. `pose` = 'open' | 'fist' | 'half' | 'pinch'.
-function hand(cx, cy, { size = 0.12, roll = 0, pose = 'open', flip = false } = {}) {
+function hand(cx, cy, { size = 0.12, roll = 0, pose = 'open', flip = false, tip = 0.08 } = {}) {
   const pts = [];
   const local = [
     [0, 0.5], // 0 wrist
@@ -25,10 +26,10 @@ function hand(cx, cy, { size = 0.12, roll = 0, pose = 'open', flip = false } = {
     }
   }
   if (pose === 'half') {
-    // half-closed: each tip just past its middle joint, so the fingers are bent but not a fist
-    for (const [pip, tip] of [[6, 8], [10, 12], [14, 16], [18, 20]]) {
-      local[tip] = [local[pip][0], local[pip][1] - 0.08];
-      local[tip - 1] = [local[pip][0], local[pip][1] - 0.04];
+    // half-closed: each tip just past its middle joint (by `tip`), so the fingers are bent but not a fist
+    for (const [pip, end] of [[6, 8], [10, 12], [14, 16], [18, 20]]) {
+      local[end] = [local[pip][0], local[pip][1] - tip];
+      local[end - 1] = [local[pip][0], local[pip][1] - tip / 2];
     }
   }
   if (pose === 'pinch') local[4] = [...local[8]];
@@ -231,12 +232,48 @@ test('One Euro filter smooths jitter but follows real movement', () => {
 });
 
 test('hand check list: seen, level and ready follow the hands; calibrating blocks ready', () => {
-  assert.deepEqual(handChecklist([], { calibrating: false, calibrated: false }), { seen: false, level: false, calibrated: false, ready: false });
-  assert.deepEqual(handChecklist([{ tracked: true, steer: 0.5 }], { calibrating: false, calibrated: false }), { seen: true, level: false, calibrated: false, ready: false });
-  assert.deepEqual(handChecklist([{ tracked: true, steer: 0.1 }, { tracked: true, steer: -0.2 }], { calibrating: false, calibrated: false }), { seen: true, level: true, calibrated: false, ready: true });
-  assert.equal(handChecklist([{ tracked: true, steer: 0 }, { tracked: false, steer: 0 }], { calibrating: false, calibrated: false }).seen, false);
-  assert.equal(handChecklist([{ tracked: true, steer: 0 }], { calibrating: true, calibrated: false }).ready, false);
-  assert.equal(handChecklist([{ tracked: true, steer: 0 }], { calibrating: false, calibrated: true }).calibrated, true);
+  const none = { calibrating: false, calibrated: false };
+  assert.deepEqual(handChecklist([], none), { seen: false, level: false, calibrated: false, ready: false });
+  assert.deepEqual(handChecklist([{ tracked: true, tiltDeg: 25 }], none), { seen: true, level: false, calibrated: false, ready: false });
+  assert.deepEqual(handChecklist([{ tracked: true, tiltDeg: 6 }, { tracked: true, tiltDeg: -11 }], none), { seen: true, level: true, calibrated: false, ready: true });
+  assert.equal(handChecklist([{ tracked: true, tiltDeg: 0 }, { tracked: false, tiltDeg: 0 }], none).seen, false);
+  assert.equal(handChecklist([{ tracked: true, tiltDeg: 0 }], { calibrating: true, calibrated: false }).ready, false);
+  assert.equal(handChecklist([{ tracked: true, tiltDeg: 0 }], { calibrating: false, calibrated: true }).calibrated, true);
+});
+
+test('hand check list: "level" is the same at every steering sensitivity, and looser for one hand', () => {
+  for (const fullLockDeg of [70, 45, 25]) {
+    const st = new HandSteering({ fullLockDeg });
+    feed(st, Array(20).fill(wheel(12)));
+    assert.ok(Math.abs(st.tiltDeg - 12) < 1, `tilt ${st.tiltDeg}`);
+    assert.equal(handChecklist([{ tracked: true, tiltDeg: st.tiltDeg }]).level, true, `12° at full lock ${fullLockDeg}`);
+    feed(st, Array(40).fill(wheel(20)), 2000);
+    assert.equal(handChecklist([{ tracked: true, tiltDeg: st.tiltDeg }]).level, false, `20° at full lock ${fullLockDeg}`);
+    // one hand held up naturally leans: that must not stop the race from starting
+    const one = new HandSteering({ scheme: 'one', fullLockDeg });
+    feed(one, Array(20).fill([hand(0.6, 0.5, { roll: (18 * Math.PI) / 180 })]));
+    assert.equal(handChecklist([{ tracked: true, tiltDeg: one.tiltDeg, oneHand: true }]).level, true, `one hand, ${one.tiltDeg}° at full lock ${fullLockDeg}`);
+  }
+  assert.equal(handChecklist([{ tracked: true, tiltDeg: 40, oneHand: true }]).level, false);
+});
+
+test('the tilt for the check list does not change when a calibration ends', () => {
+  const st = new HandSteering();
+  let t = feed(st, Array(20).fill(wheel(10)));
+  const before = st.tiltDeg;
+  st.startCalibration(t);
+  t = feed(st, Array(40).fill(wheel(10)), t);
+  assert.ok(st.calibrated && Math.abs(st.tiltDeg - before) < 0.5, `${before} then ${st.tiltDeg}`);
+});
+
+test('held still: turning the hands away from where calibration began, or losing them, is not still', () => {
+  const at = (...tilts) => tilts.map((tiltDeg) => ({ tracked: true, tiltDeg }));
+  assert.equal(heldStill(at(3), at(0)), true);
+  assert.equal(heldStill(at(-8), at(-2)), true, 'a natural hold that is a little off level');
+  assert.equal(heldStill(at(14), at(0)), false, 'turned while calibrating, though still inside "level"');
+  assert.equal(heldStill(at(25), at(20)), false, 'not level');
+  assert.equal(heldStill([{ tracked: false, tiltDeg: 0 }], at(0)), false);
+  assert.equal(heldStill(at(0, 12), at(0, 0)), false, 'every hand player counts');
 });
 
 // ---- automatic gas eases off in corners (D-011, 2026-12-28) ----
@@ -331,6 +368,64 @@ test('Push mode uses the graded brake too; Pinch to accelerate keeps fists-only 
   assert.equal(pinch.output(t).brake, 1);
 });
 
+test('closing the hands fades the gas out before it brakes: no sudden cut, never both at once', () => {
+  let last = null;
+  let coasted = false;
+  for (let tip = 0.4; tip >= -0.1; tip -= 0.01) {
+    const st = new HandSteering();
+    const o = st.output(feed(st, Array(6).fill(wheel(0, { pose: 'half', tip }))));
+    assert.ok(!(o.throttle > 0 && o.brake > 0), `gas ${o.throttle} and brake ${o.brake} together`);
+    if (o.throttle > 0 && o.throttle < 1) coasted = true;
+    if (last) {
+      assert.ok(o.throttle <= last.throttle + 1e-9 && o.brake >= last.brake - 1e-9, 'closing further never adds gas or eases the brake');
+      if (!st.fist) assert.ok(last.throttle - o.throttle < 0.4 && o.brake - last.brake < 0.4, `jump at tip ${tip.toFixed(2)}: ${JSON.stringify([last.throttle, o.throttle, last.brake, o.brake])}`);
+    }
+    last = o;
+  }
+  assert.ok(coasted, 'part gas in between');
+});
+
+test("relaxed, slightly curled hands get full gas once calibrated that way; closing further still brakes", () => {
+  for (const [name, opts, make] of [
+    ['wheel', {}, (pose, tip) => wheel(0, { pose, tip })],
+    ['one hand', { scheme: 'one' }, (pose, tip) => [hand(0.75, 0.5, { pose, tip })]],
+  ]) {
+    const st = new HandSteering(opts);
+    st.startCalibration(0);
+    let t = feed(st, Array(40).fill(make('half', 0.08)));
+    assert.ok(st.calibrated, name);
+    let o = st.output(t);
+    assert.deepEqual([o.throttle, o.brake, o.braking], [1, 0, false], `${name}: the player's own resting hands drive`);
+    t = feed(st, Array(6).fill(make('half', 0.01)), t); // just short of a fist
+    o = st.output(t);
+    assert.ok(o.brake > 0 && o.throttle === 0 && o.braking === true, `${name}: closed further ${JSON.stringify(o)}`);
+    assert.equal(o.autoRespawn, false, `${name}: stopping on purpose is not being stuck`);
+    t = feed(st, Array(6).fill(make('fist')), t);
+    o = st.output(t);
+    assert.deepEqual([o.brake, o.braking, o.autoRespawn], [1, true, true], `${name}: fist`);
+    t = feed(st, Array(6).fill(make('open')), t);
+    o = st.output(t);
+    assert.deepEqual([o.throttle, o.braking, o.autoRespawn], [1, false, true], `${name}: open`);
+    assert.equal(st.output(t + 5000).autoRespawn, true, `${name}: hands lost`);
+  }
+});
+
+test('hands that rest almost as closed as a fist still get gas, a gentle brake and a full brake', () => {
+  const st = new HandSteering();
+  st.startCalibration(0);
+  let t = feed(st, Array(40).fill(wheel(0, { pose: 'half', tip: 0.04 }))); // the fingertip rule calls this a fist
+  let o = st.output(t);
+  assert.deepEqual([o.throttle, o.brake], [1, 0], 'resting');
+  t = feed(st, Array(6).fill(wheel(0, { pose: 'half', tip: -0.02 })), t);
+  o = st.output(t);
+  assert.ok(o.brake > 0 && o.brake < 1 && !o.allowReverse, `squeezed a little: ${JSON.stringify(o)}`);
+  t = feed(st, Array(6).fill(wheel(0, { pose: 'fist' })), t);
+  o = st.output(t);
+  assert.deepEqual([o.brake, o.allowReverse], [1, true], 'fist');
+  t = feed(st, Array(6).fill(wheel(0, { pose: 'half', tip: 0.04 })), t);
+  assert.equal(st.output(t).throttle, 1, 'back to resting');
+});
+
 // ---- steering sensitivity (D-011, 2026-12-28) ----
 
 test("steering sensitivity: 1..10 maps to 70°..25°; today's 45° is 6; angles between steps round", () => {
@@ -397,4 +492,43 @@ test('a cancelled calibration keeps the earlier neutral', () => {
   feed(st, Array(60).fill(wheel(-20)), t);
   assert.equal(st.calibrating, false);
   assert.equal(st.neutral, neutral);
+});
+
+test('leaving while the camera is still opening leaves it off', async () => {
+  const tracks = [];
+  const later = [];
+  const had = { media: Object.getOwnPropertyDescriptor(navigator, 'mediaDevices'), document: globalThis.document };
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: { getUserMedia: () => new Promise((resolve) => later.push(() => {
+      const track = { on: true, stop() { this.on = false; } };
+      tracks.push(track);
+      resolve({ getTracks: () => [track] });
+    })) },
+  });
+  globalThis.document = { createElement: () => ({ readyState: 4, videoWidth: 640, videoHeight: 360, play: async () => {} }) };
+  try {
+    const tracker = new HandTracker();
+    const first = tracker.openCamera();
+    tracker.close(); // Back while the browser still asks for permission
+    later[0]();
+    assert.equal(await first, null);
+    assert.equal(tracks[0].on, false, 'the late camera is switched off again');
+    assert.equal(tracker.video, null);
+    // Back and Start again: only the newest camera stays on
+    const old = tracker.openCamera();
+    tracker.close();
+    const next = tracker.openCamera();
+    later[2]();
+    later[1]();
+    await Promise.all([old, next]);
+    assert.deepEqual(tracks.map((t) => t.on), [false, true, false]);
+    assert.ok(tracker.video);
+    tracker.close();
+    assert.deepEqual(tracks.map((t) => t.on), [false, false, false]);
+  } finally {
+    if (had.media) Object.defineProperty(navigator, 'mediaDevices', had.media);
+    else delete navigator.mediaDevices;
+    globalThis.document = had.document;
+  }
 });

@@ -357,7 +357,7 @@ export class GameSession {
   /** Host: a remote player left, so an AI drives their car from now on. */
   takeOver(carId) {
     if (!this.race.byId.has(carId)) return;
-    this.remoteTakeover.set(carId, new AIDriver(this.race.track, 'medium', createRng(carId.length * 7 + 1)));
+    this.remoteTakeover.set(carId, new AIDriver(this.race.track, 'medium', createRng(carId.length * 7 + 1), this.race.speedMul));
   }
 
   ghostResult() {

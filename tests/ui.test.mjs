@@ -5,6 +5,7 @@ import { loadMap } from '../src/maps/format.js';
 import { Track } from '../src/maps/track.js';
 import { trackOutline } from '../src/maps/outline.js';
 import { outlineSvg } from '../src/ui/mapCard.js';
+import { handStatus } from '../src/ui/hud.js';
 
 const read = (f) => JSON.parse(readFileSync(new URL('../maps/' + f, import.meta.url), 'utf8'));
 const trackOf = (f) => {
@@ -38,4 +39,11 @@ test('maps/index.json carries an outline for every bundled map', () => {
 
 test('outlineSvg of an empty outline is an empty, valid svg', () => {
   assert.equal(outlineSvg([], true), '<svg class="map-thumb" viewBox="0 0 100 100" aria-hidden="true"></svg>');
+});
+
+test('the hand status on the race screen says when the hands are braking', () => {
+  assert.deepEqual(handStatus({ tracked: true, quality: 'good', braking: false }), { q: 'good', text: '✋ good' });
+  assert.deepEqual(handStatus({ tracked: true, quality: 'good', braking: true }), { q: 'good', text: '✋ braking' });
+  assert.equal(handStatus({ tracked: false, quality: 'lost', lostLong: false }).text, '✋ hands lost');
+  assert.equal(handStatus({ tracked: false, quality: 'lost', lostLong: true }).text, '✋ hands lost: show your hands');
 });

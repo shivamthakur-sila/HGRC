@@ -13,6 +13,7 @@ import { AIDriver } from '../src/ai/driver.js';
 import { NeuralDriver, feedForward, CLASSIC_BRAIN } from '../src/ai/neuralDriver.js';
 import { createRng } from '../src/core/rng.js';
 import { placeGhost, GhostRecorder } from '../src/game/ghost.js';
+import { GameSession } from '../src/game/session.js';
 
 const readMap = (id) => JSON.parse(readFileSync(new URL(`../maps/${id}.json`, import.meta.url), 'utf8'));
 function trackFor(id) {
@@ -264,4 +265,23 @@ test('race speed: AI corner speeds and boost check follow the race speed', () =>
   const p = track.pointAt(track.samples[straight].s);
   Object.assign(car, { x: p.rx, y: p.ry, idx: straight, s: track.samples[straight].s, speed: 200, angle: Math.atan2(-p.tx, -p.ty) });
   assert.equal(slow.decide(car, race).action, true, 'boost at Slow on a straight');
+});
+
+test('a hand player holding a gentle brake is not put back as stuck, not even when the hands open again', () => {
+  const race = new Race({ track: trackFor('oval-raceway'), entrants: [{ id: 'h', name: 'H', kind: 'human' }], seed: 3 });
+  const base = { steer: 0, action: false, allowReverse: false };
+  const respawns = () => race.drainEvents().filter((e) => e.type === 'respawn').length;
+  while (race.phase !== 'racing') race.step(new Map([['h', { ...base, throttle: 0, brake: 0.3, autoRespawn: false }]]));
+  // hand steering switches autoRespawn off while it brakes gently
+  for (let i = 0; i < 60 * 20; i++) race.step(new Map([['h', { ...base, throttle: 0, brake: 0.3, autoRespawn: false }]]));
+  for (let i = 0; i < 60; i++) race.step(new Map([['h', { ...base, throttle: 1, brake: 0, autoRespawn: true }]]));
+  assert.equal(respawns(), 0);
+  assert.ok(race.byId.get('h').speed > 100, 'drives off when the hands open');
+});
+
+test('the AI that takes over for a player who left keeps to the race speed', () => {
+  const race = { track: trackFor('oval-raceway'), speedMul: 0.6, byId: new Map([['P2', {}]]) };
+  const session = { race, remoteTakeover: new Map() };
+  GameSession.prototype.takeOver.call(session, 'P2');
+  assert.equal(session.remoteTakeover.get('P2').speedMul, 0.6);
 });
