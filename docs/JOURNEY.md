@@ -294,7 +294,7 @@ At the time of this entry, everything was in the working tree and **not committe
 - **Owner requests:**
   - "yes build the four speed and steering changes also one major issue im not able to start game cuz it require my both hand on screen to start but how can i start without clicking" ([D-011](decisions.md)).
   - "deploy this in https://github.com/07Shivamthakur/HGRC once done", then "first task for u is to put this on that github and also deploy it on vercel, or somewhere and give me the link" ([D-012](decisions.md)).
-  - 2026-12-29: "I WANNA WORK ON THIS BY MY DIFFERENT LAPTOP CAN U PUSH EVERYTHINFG TO GITHUB ALONG WITH OUR CHAT HISTORY". [HANDOFF.md](HANDOFF.md) was written for that. The chat history is not in this repository: it is public, and the chat holds private details. How to move it is the owner's decision.
+  - 2026-12-29: "I WANNA WORK ON THIS BY MY DIFFERENT LAPTOP CAN U PUSH EVERYTHINFG TO GITHUB ALONG WITH OUR CHAT HISTORY". [HANDOFF.md](HANDOFF.md) was written for that. The owner agreed to a private repository for now ([D-013](decisions.md)): the code was pushed there on 2026-12-29, with the chat history attached as a release and not stored in the code.
   - For next: "i meant while playing like in other games … player has control over speed", a booster that refills by drifting or staying on the track and is fired with a pinch, ideas from the big racing games, and after that graphics and design again.
 
 ### Done
@@ -317,7 +317,7 @@ At the time of this entry, everything was in the working tree and **not committe
 - Decided without asking: the gas fades before the brake starts; a fist must be clearly more closed than the resting hands; "level" is 15° for the wheel and 30° for one hand.
 
 ### Not done, blocked or UNKNOWN
-- **GitHub: not pushed.** The account signed in on this PC has no push access to `07Shivamthakur/HGRC`, and the owner hasn't said whether the commits may show their work email address in a public repository.
+- **Public GitHub repository: not pushed.** The account signed in on this PC has no push access to `07Shivamthakur/HGRC`, and the owner hasn't said whether the commits may show their work email address in a public repository.
 - Not tried with real hands: the new braking, the corner easing and the hands-free start.
 - The in-race speed control and the booster are not designed yet.
 

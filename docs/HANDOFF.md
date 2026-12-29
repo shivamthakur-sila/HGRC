@@ -7,18 +7,30 @@ Written 2026-12-29 for the owner, and for a Claude Code session that starts with
 You need [Node.js](https://nodejs.org) 22 or newer, Git and Chrome.
 
 ```bash
-git clone https://github.com/07Shivamthakur/HGRC.git
+git clone <address of the private HGRC repository>   # sign in to GitHub with the account that owns it
 cd HGRC
 npm install
 npm run vendor     # copies three.js and the hand-tracking files into vendor/ (not stored in Git)
 npm start          # then open http://localhost:8080
 ```
 
+The clone opens on the branch `hand-steering-build`, which has all the work. `main` is still the original code. The public repository `07Shivamthakur/HGRC` is not up to date (D-012, D-013).
+
 To check that all is well: `npm test` (97 tests, a few seconds). The browser test, `npm run smoke`, takes 10 to 20 minutes.
 
 ## Tell Claude this first
 
 > Read docs/HANDOFF.md, docs/decisions.md and the last entry of docs/JOURNEY.md, then continue.
+
+## Bring the old chat along (optional)
+
+The earlier chats are attached to the **private** repository as a release called `chat-history`, not stored in the code. They hold private details, so keep them out of any public repository.
+
+1. Open Claude Code once in the new HGRC folder, say anything, and close it. That creates this project's folder in `.claude/projects` in your home folder; its name ends in `HGRC`.
+2. Download `HGRC-chat-history.tar.gz` from the repository's Releases page and unpack it into that folder: `tar -xzf HGRC-chat-history.tar.gz -C <that folder>`.
+3. In the HGRC folder, run `claude --resume` and pick the chat.
+
+This has not been tried on a second computer yet. If the old chat doesn't show up, the message above is enough to continue.
 
 ## Where the work stands
 

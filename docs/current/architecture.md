@@ -1,6 +1,6 @@
 # Architecture (new app)
 
-> Status: describes the **new-app code as of 2026-12-29** on branch `hand-steering-build`, after the visual overhaul (D-009) and the speed and steering changes (D-011). It is committed locally and not pushed yet (D-012). It was first written for the code of 2026-12-23 (parent commit `f8ca25b`). Line references point at the code as of 2026-12-29. Re-check them after any change: `npm run docs:check` catches anchors past the end of a file, not anchors that have shifted. The old app is described in [../classic/architecture.md](../classic/architecture.md).
+> Status: describes the **new-app code as of 2026-12-29** on branch `hand-steering-build`, after the visual overhaul (D-009) and the speed and steering changes (D-011). It is pushed to the private repository (D-013), not yet to the public one (D-012). It was first written for the code of 2026-12-23 (parent commit `f8ca25b`). Line references point at the code as of 2026-12-29. Re-check them after any change: `npm run docs:check` catches anchors past the end of a file, not anchors that have shifted. The old app is described in [../classic/architecture.md](../classic/architecture.md).
 > Tags: `[CODE]` from reading the source, `[RUNTIME]` observed on 2026-12-23 (Windows 11, headless Chrome 159 with Chrome's fake camera, Node 24; see [../running-and-testing.md](../running-and-testing.md)), `[INFERRED]` a reasoned conclusion, `[UNKNOWN]` no evidence. Tag rules: [../README.md](../README.md#evidence-tags).
 
 ## 1. Overview

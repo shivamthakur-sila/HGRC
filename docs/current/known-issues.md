@@ -1,6 +1,6 @@
 # Known issues (new app)
 
-> Status: the new-app code as of 2026-12-29 on branch `hand-steering-build`, after the visual overhaul (D-009) and the speed and steering changes (D-011). It is committed locally and not pushed yet (D-012). It was first written for the code of 2026-12-23 (parent commit `f8ca25b`).
+> Status: the new-app code as of 2026-12-29 on branch `hand-steering-build`, after the visual overhaul (D-009) and the speed and steering changes (D-011). It is pushed to the private repository (D-013), not yet to the public one (D-012). It was first written for the code of 2026-12-23 (parent commit `f8ca25b`).
 > Sources: unit and browser smoke tests on 2026-12-23, and a code read of every area by separate review passes the same day. Issues found then and **already fixed** are in section 3; section 1 lists what is **still open**.
 > IDs continue the classic list ([../classic/known-issues.md](../classic/known-issues.md), KI-01 to KI-27), so every KI number is unique in the project.
 > Severity: **High** blocks a planned use or gives wrong results. **Medium** is a visible defect or a real risk. **Low** is cleanup, polish or performance.
