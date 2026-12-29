@@ -7,7 +7,8 @@ import { KeyboardInput, keyState } from '../input/keyboard.js';
 import { GamepadInput } from '../input/gamepad.js';
 import { TouchTiltInput, requestMotionPermission } from '../input/touch.js';
 import { HandInput, drawHandPreview } from '../input/hands/handInput.js';
-import { handChecklist } from '../input/hands/checklist.js';
+import { AUTO_START_GAP_MS, autoStart, handChecklist } from '../input/hands/checklist.js';
+import { lockToSensitivity, sensitivityToLock } from '../input/hands/handSteering.js';
 import { sharedTracker } from '../input/hands/handTracker.js';
 import { Sound } from '../audio/sound.js';
 import { GameSession } from './session.js';
@@ -407,12 +408,13 @@ async function prepareInputs(controls, { screen, then }) {
   let stop = false;
   let calibrating = false;
   let calibrated = false;
+  let calibration = 0; // counts calibrations, so a dropped one can't start the race
   const handInputs = inputs.filter((i) => i.kind === 'hands');
   // the checklist and wording follow the scheme: one hand (tilt the knuckles) or the two-hand wheel
   const oneHand = handInputs.length === 1 && handInputs[0].steering.opts.scheme === 'one';
   $('calib-text').textContent = oneHand
-    ? 'Hold one hand up, open, with your palm or the back of your hand to the camera. Tilt it to steer. Make a fist only when you want to brake.'
-    : 'Hold both hands up, open, as if resting them on a steering wheel. Turn them together to steer. Make two fists only when you want to brake.';
+    ? 'Hold one hand up, open and level, with your palm or the back of your hand to the camera: the race starts by itself. Tilt it to steer, close it to brake.'
+    : 'Hold both hands up, open and level, as if resting them on a steering wheel: the race starts by itself. Turn them together to steer, close them to brake.';
   const list = $('calib-list');
   list.querySelector('[data-check=seen]').textContent = oneHand ? 'Your hand seen' : 'Both hands seen';
   list.querySelector('[data-check=level]').textContent = oneHand ? 'Hand level' : 'Hands level';
@@ -432,15 +434,23 @@ async function prepareInputs(controls, { screen, then }) {
     if (state.last) state.last.controls = kb;
     prepareInputs(kb, { screen: false, then });
   };
-  go.onclick = () => {
+  // Hands-free start (D-011): the button needs a hand off the camera, which un-ticks the list, so
+  // holding the hands level starts it too. ?handlog records on this screen, so it waits for the button.
+  const debugLog = new URLSearchParams(location.search).has('handlog');
+  let auto = null; // autoStart() state
+  let autoRun = false; // this calibration started by itself: it stops again if the hands go away
+  let seenAt = 0;
+  const beginCalibration = (byItself) => {
     calibrating = true;
+    autoRun = byItself;
     go.disabled = true;
     const t = performance.now();
     for (const hi of handInputs) hi.steering.startCalibration(t);
     status.textContent = 'Hold still… calibrating';
     // calibration needs about 1 s of hand frames (up to 3 s on a slow tracker)
+    const run = ++calibration;
     const wait = () => {
-      if (stop) return;
+      if (stop || calibration !== run) return;
       if (handInputs.some((hi) => hi.steering.calibrating) && performance.now() - t < 3500) return void setTimeout(wait, 50);
       calibrated = true; // tick the last item, then go
       list.querySelector('[data-check=calibrated]').classList.add('done');
@@ -451,6 +461,7 @@ async function prepareInputs(controls, { screen, then }) {
     };
     setTimeout(wait, 1000);
   };
+  go.onclick = () => beginCalibration(false);
   try {
     status.textContent = 'Loading hand tracking…';
     await tracker.load((m) => (status.textContent = m));
@@ -462,7 +473,7 @@ async function prepareInputs(controls, { screen, then }) {
     return;
   }
   // debug: ?handlog records the hand points for replaying steering problems (handLog.js)
-  if (new URLSearchParams(location.search).has('handlog')) import('../input/hands/handLog.js').then((m) => m.startHandLog(tracker, handInputs.map((i) => i.steering)));
+  if (debugLog) import('../input/hands/handLog.js').then((m) => m.startHandLog(tracker, handInputs.map((i) => i.steering)));
   const canvas = $('calib-canvas');
   const ctx = canvas.getContext('2d');
   const loop = () => {
@@ -477,12 +488,23 @@ async function prepareInputs(controls, { screen, then }) {
     bar.style.width = Math.abs(steer) * 50 + '%';
     const check = handChecklist(outs, { calibrating, calibrated });
     for (const li of list.children) li.classList.toggle('done', !!check[li.dataset.check]);
-    if (calibrating) return;
+    if (check.seen) seenAt = now;
+    if (calibrating) {
+      if (!autoRun || calibrated || now - seenAt <= AUTO_START_GAP_MS) return;
+      // the hands went away while it calibrated by itself: back to waiting for them
+      calibration++;
+      calibrating = false;
+      auto = null;
+      for (const hi of handInputs) hi.steering.cancelCalibration();
+      return;
+    }
     const ok = check.seen;
     go.disabled = !check.ready;
+    auto = debugLog ? null : autoStart(auto, check.ready, now);
+    if (auto?.go) return beginCalibration(true);
     const need = handInputs.map((i) => (i.steering.opts.scheme === 'one' ? `one hand on the ${i.steering.opts.side === 'any' ? 'camera' : i.steering.opts.side + ' side'}` : 'both hands')).join(' and ');
     status.textContent = ok
-      ? `Tracking: ${outs.map((o) => o.quality).join(', ')} · ${tracker.stats.fps} fps · ${tracker.delegate}. Hold your hands level and press "Calibrate and race".`
+      ? `Tracking: ${outs.map((o) => o.quality).join(', ')} · ${tracker.stats.fps} fps · ${tracker.delegate}. ${auto && auto.since !== null ? 'Hold steady… starting' : debugLog ? 'Press "Calibrate and race" when the recording is done.' : 'Hold your hands level: the race starts by itself.'}`
       : `Show ${need} to the camera. (${tracker.stats.fps} fps)`;
   };
   loop();
@@ -890,8 +912,9 @@ function fillSettings() {
   $('set-name1').value = s.names[0];
   $('set-name2').value = s.names[1];
   $('set-rotate').checked = s.rotate2d;
-  $('set-lock').value = s.hands.fullLockDeg;
-  $('set-lock-val').textContent = s.hands.fullLockDeg;
+  const sens = lockToSensitivity(s.hands.fullLockDeg);
+  $('set-sens').value = sens;
+  $('set-sens-val').textContent = sens;
   $('set-dead').value = s.hands.deadZoneDeg;
   $('set-dead-val').textContent = s.hands.deadZoneDeg;
   $('set-throttle').value = s.hands.throttle;
@@ -907,14 +930,16 @@ function readSettings() {
   sound.setVolume(s.volume);
   s.names = [$('set-name1').value.trim() || 'Player 1', $('set-name2').value.trim() || 'Player 2'];
   s.rotate2d = $('set-rotate').checked;
-  s.hands.fullLockDeg = Number($('set-lock').value);
+  const sens = Number($('set-sens').value);
+  // an older saved angle between two steps stays as it is until the slider moves
+  if (sens !== lockToSensitivity(s.hands.fullLockDeg)) s.hands.fullLockDeg = sensitivityToLock(sens);
   s.hands.deadZoneDeg = Number($('set-dead').value);
   s.hands.throttle = $('set-throttle').value;
   s.hands.invert = $('set-invert').checked;
   s.hands.showPreview = $('set-preview').checked;
   s.hands.pauseWhenLost = $('set-pauselost').checked;
   s.iceServers = $('set-ice').value.trim();
-  $('set-lock-val').textContent = s.hands.fullLockDeg;
+  $('set-sens-val').textContent = sens;
   $('set-dead-val').textContent = s.hands.deadZoneDeg;
   saveSettings(s);
 }

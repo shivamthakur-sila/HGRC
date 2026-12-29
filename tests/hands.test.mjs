@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HandSteering } from '../src/input/hands/handSteering.js';
+import { HandSteering, lockToSensitivity, sensitivityToLock } from '../src/input/hands/handSteering.js';
 import { OneEuroFilter } from '../src/input/hands/oneEuro.js';
 import { curl, closure, pinchRatio, palmCenter } from '../src/input/hands/handGeometry.js';
-import { handChecklist } from '../src/input/hands/checklist.js';
+import { AUTO_START_MS, autoStart, handChecklist } from '../src/input/hands/checklist.js';
 import { cornerLift } from '../src/input/cornerLift.js';
 
 // Synthetic hand: 21 landmarks in normalised image coordinates. `pose` = 'open' | 'fist' | 'half' | 'pinch'.
@@ -329,4 +329,72 @@ test('Push mode uses the graded brake too; Pinch to accelerate keeps fists-only 
   assert.equal(pinch.output(t).brake, 0, 'a pinch curls the index finger, so pinch mode brakes with fists only');
   t = feed(pinch, Array(6).fill(wheel(0, { pose: 'fist' })), t);
   assert.equal(pinch.output(t).brake, 1);
+});
+
+// ---- steering sensitivity (D-011, 2026-12-28) ----
+
+test("steering sensitivity: 1..10 maps to 70°..25°; today's 45° is 6; angles between steps round", () => {
+  assert.equal(sensitivityToLock(1), 70);
+  assert.equal(sensitivityToLock(6), 45);
+  assert.equal(sensitivityToLock(10), 25);
+  for (let s = 1; s <= 10; s++) assert.equal(lockToSensitivity(sensitivityToLock(s)), s);
+  assert.equal(lockToSensitivity(47), 6);
+  assert.equal(lockToSensitivity(48), 5);
+  assert.equal(lockToSensitivity(20), 10, 'the old slider went down to 20°');
+  assert.equal(lockToSensitivity(90), 1);
+  assert.equal(lockToSensitivity(undefined), 6, 'no saved angle = the default');
+});
+
+test('a higher steering sensitivity turns the car more for the same tilt', () => {
+  const steerAt = (s) => {
+    const st = new HandSteering({ fullLockDeg: sensitivityToLock(s) });
+    return st.output(feed(st, Array(30).fill(wheel(15)))).steer;
+  };
+  assert.ok(steerAt(10) > steerAt(6) && steerAt(6) > steerAt(1), `${steerAt(1)} < ${steerAt(6)} < ${steerAt(10)}`);
+});
+
+// ---- hands-free start (D-011, 2026-12-28) ----
+
+/** Runs autoStart over [ready, forMs] spans at 60 fps; returns the time it said go, or null. */
+function runAutoStart(spans) {
+  let state = null;
+  let now = 5000;
+  for (const [ready, forMs] of spans) {
+    for (const end = now + forMs; now < end; now += 1000 / 60) {
+      state = autoStart(state, ready, now);
+      if (state?.go) return now - 5000;
+    }
+  }
+  return null;
+}
+
+test('auto start: goes after 1 s of seen-and-level, and starts over when the hands drop', () => {
+  assert.equal(AUTO_START_MS, 1000);
+  const at = runAutoStart([[true, 3000]]);
+  assert.ok(at >= 1000 && at < 1050, `went at ${at} ms`);
+  assert.equal(runAutoStart([[true, 900], [false, 5000]]), null, 'dropped before the second was up');
+  const again = runAutoStart([[true, 900], [false, 600], [true, 3000]]);
+  assert.ok(again >= 2500 && again < 2560, `the second starts over after a drop: ${again} ms`);
+  assert.equal(runAutoStart([[false, 5000]]), null);
+});
+
+test('auto start: a short tracking flicker does not start the second over, and it never goes without hands', () => {
+  const at = runAutoStart([[true, 600], [false, 200], [true, 3000]]);
+  assert.ok(at >= 1000 && at < 1050, `went at ${at} ms`);
+  // the second is up during the flicker: it waits until the hands are back
+  const late = runAutoStart([[true, 900], [false, 300], [true, 3000]]);
+  assert.ok(late >= 1200 && late < 1250, `went at ${late} ms`);
+});
+
+test('a cancelled calibration keeps the earlier neutral', () => {
+  const st = new HandSteering();
+  st.startCalibration(0);
+  let t = feed(st, Array(40).fill(wheel(10)));
+  const neutral = st.neutral;
+  st.startCalibration(t);
+  t = feed(st, Array(10).fill(wheel(-20)), t);
+  st.cancelCalibration();
+  feed(st, Array(60).fill(wheel(-20)), t);
+  assert.equal(st.calibrating, false);
+  assert.equal(st.neutral, neutral);
 });

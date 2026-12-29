@@ -96,7 +96,7 @@
           <div class="steer-bar" aria-hidden="true"><div id="calib-steer"></div></div>
         </div>
         <div>
-          <p id="calib-text">Hold both hands up, open, as if resting them on a steering wheel. Turn them together to steer. Make two fists only when you want to brake.</p>
+          <p id="calib-text">Hold both hands up, open and level, as if resting them on a steering wheel: the race starts by itself. Turn them together to steer, close them to brake.</p>
           <ol id="calib-list" class="checklist" aria-live="polite">
             <li data-check="seen">Both hands seen</li>
             <li data-check="level">Hands level</li>
@@ -105,7 +105,7 @@
           <p id="calib-status" class="status" role="status">Starting camera…</p>
           <ul class="tips">
             <li>Rest your elbows on the desk to keep your arms from tiring.</li>
-            <li>Two fists brake (hold them to reverse). Pinch thumb and index finger to use an item.</li>
+            <li>Half-closed hands slow the car gently, two fists brake hard (hold them to reverse). Pinch thumb and index finger to use an item.</li>
             <li>If your hands are lost for 2 seconds, a solo race pauses until they are back.</li>
           </ul>
           <div class="actions">
@@ -173,7 +173,7 @@
       </div>
       <div>
       <h3>Hand steering</h3>
-      <label>Steering at full lock <input type="range" id="set-lock" min="20" max="70" step="1"> <span id="set-lock-val"></span>°</label>
+      <label>Steering sensitivity: Low <input type="range" id="set-sens" min="1" max="10" step="1"> High (<span id="set-sens-val"></span>)</label>
       <label>Dead zone <input type="range" id="set-dead" min="0" max="10" step="1"> <span id="set-dead-val"></span>°</label>
       <label>Throttle
         <select id="set-throttle"><option value="auto">Automatic (fists brake)</option><option value="push">Push hands forward to go</option><option value="pinch">Pinch to accelerate</option></select></label>
@@ -203,8 +203,8 @@
           <h3>Controls</h3>
           <div class="keys-wrap">
           <table class="keys">
-            <tr><th>Hands (wheel)</th><td>Hold both hands up, open, as if resting them on a wheel, and turn them together. Two fists: brake / reverse. Pinch: use item. The car accelerates by itself.</td></tr>
-            <tr><th>One hand</th><td>Hold one hand up, open, and tilt it to steer. Fist: brake / reverse. Pinch: use item.</td></tr>
+            <tr><th>Hands (wheel)</th><td>Hold both hands up, open, as if resting them on a wheel, and turn them together. Half-close them to slow down gently; two fists: brake / reverse. Pinch: use item. The car accelerates by itself and eases off in hard corners.</td></tr>
+            <tr><th>One hand</th><td>Hold one hand up, open, and tilt it to steer. Half-close it to slow down gently; fist: brake / reverse. Pinch: use item.</td></tr>
             <tr><th>Keyboard</th><td>Arrows or WASD to drive, Space to use an item, R to reset. Split screen: player 1 WASD + Space, player 2 arrows + Enter.</td></tr>
             <tr><th>Gamepad</th><td>Left stick steers, RT accelerates, LT brakes, A uses an item, Y resets.</td></tr>
             <tr><th>Phone</th><td>Tilt to steer, the car accelerates by itself, hold BRAKE to brake, ITEM to use an item.</td></tr>

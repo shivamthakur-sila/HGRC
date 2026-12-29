@@ -22,6 +22,20 @@ export const HAND_DEFAULTS = Object.freeze({
   mirror: true,
 });
 
+/**
+ * Steering sensitivity 1 (Low) .. 10 (High) is saved as the full-lock angle (D-011): 1 = 70°,
+ * 6 = 45° (the default), 10 = 25°. A smaller angle turns the car more for the same tilt.
+ */
+export function sensitivityToLock(s) {
+  return 75 - 5 * s;
+}
+
+/** The nearest sensitivity step for a saved full-lock angle. */
+export function lockToSensitivity(deg) {
+  const d = Number.isFinite(deg) ? deg : HAND_DEFAULTS.fullLockDeg;
+  return Math.min(10, Math.max(1, Math.round((75 - d) / 5)));
+}
+
 const HOLD_MS = 150;
 const LOST_LONG_MS = 2000;
 const CALIBRATION_MS = 1000;
@@ -77,6 +91,11 @@ export class HandSteering {
   /** Starts collecting about 1 s of neutral samples ("hold your hands like a wheel"). */
   startCalibration(t) {
     this.calib = { start: t, angles: [], sizes: [] };
+  }
+
+  /** Drops a running calibration (the hands went away); an earlier neutral stays. */
+  cancelCalibration() {
+    this.calib = null;
   }
 
   /** True when a pinch can't be the item gesture (pinch throttle): the race then uses items by itself. */
